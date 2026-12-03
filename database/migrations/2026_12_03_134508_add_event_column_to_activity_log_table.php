@@ -8,6 +8,11 @@ class AddEventColumnToActivityLogTable extends Migration
 {
     public function up(): void
     {
+        // Idempotent : la colonne existe déjà si la table vient du stub v5.
+        if (Schema::connection(config('activitylog.database_connection'))->hasColumn(config('activitylog.table_name'), 'event')) {
+            return;
+        }
+
         Schema::connection(config('activitylog.database_connection'))->table(config('activitylog.table_name'), function (Blueprint $table) {
             $table->string('event')->nullable()->after('subject_type');
         });
