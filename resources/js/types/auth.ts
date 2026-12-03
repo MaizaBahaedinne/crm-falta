@@ -12,6 +12,8 @@ export type User = {
 
 export type Auth = {
     user: User;
+    isSuperAdmin: boolean;
+    hasTenant: boolean;
 };
 
 export type Passkey = {

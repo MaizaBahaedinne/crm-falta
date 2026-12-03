@@ -40,6 +40,10 @@ class HandleInertiaRequests extends Middleware
             'name' => config('app.name'),
             'auth' => [
                 'user' => $request->user(),
+                'isSuperAdmin' => $request->user()?->isSuperAdmin() ?? false,
+                'hasTenant' => $request->user()
+                    ? $request->user()->tenants()->where('status', 'active')->exists()
+                    : false,
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
