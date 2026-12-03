@@ -11,6 +11,7 @@ use App\Modules\Events\Http\Requests\StoreEventRequest;
 use App\Modules\Events\Models\Event;
 use App\Modules\Events\Models\EventConcept;
 use App\Modules\Events\Services\EventReferenceGenerator;
+use App\Modules\Vendors\Models\Vendor;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -88,6 +89,8 @@ class EventsController
             'client:id,name', 'opportunity:id,title', 'concept:id,name',
             'manager:id,name', 'staff.user:id,name',
             'checklists.items',
+            'vendors.vendor:id,name,type',
+            'resources.resource:id,name,category',
         ]);
 
         $activities = Activity::query()
@@ -119,6 +122,10 @@ class EventsController
             'members' => $this->tenantMembers(),
             'clients' => Client::query()->orderBy('name')->get(['id', 'name']),
             'concepts' => EventConcept::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'availableVendors' => Vendor::query()
+                ->where('is_active', true)->orderBy('name')->get(['id', 'name', 'type']),
+            'availableResources' => \App\Modules\Events\Models\Resource::query()
+                ->where('is_active', true)->orderBy('name')->get(['id', 'name', 'category']),
             'can' => [
                 'update' => $request->user()->can('update', $event),
                 'delete' => $request->user()->can('delete', $event),

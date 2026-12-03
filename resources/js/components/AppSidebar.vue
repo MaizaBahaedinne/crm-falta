@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import {
+    Boxes,
     Building2,
     CalendarDays,
+    Handshake,
     KanbanSquare,
     LayoutGrid,
     Sparkles,
@@ -53,6 +55,16 @@ const mainNavItems: NavItem[] = [
         title: 'Catalogue',
         href: '/concepts',
         icon: Sparkles,
+    },
+    {
+        title: 'Prestataires',
+        href: '/vendors',
+        icon: Handshake,
+    },
+    {
+        title: 'Ressources',
+        href: '/resources',
+        icon: Boxes,
     },
 ];
 </script>

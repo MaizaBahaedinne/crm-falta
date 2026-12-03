@@ -12,7 +12,7 @@
 | Équipe | `event_staff` | Affectations collaborateurs (validées `TenantMember`), rôle libre |
 | Checklist | `event_checklists` + `event_checklist_items` | Checklists multiples, items cochables, position |
 
-**Reporté à l'itération 3b** : prestataires (`vendors`), ressources (`resources`) et détection de conflits de réservation (CDC §8.4-8.5) ; médias (photos) via medialibrary ; programme horaire structuré.
+**Itération 3b (livrée)** : prestataires (`app/Modules/Vendors`, 7 types CDC §10, notation interne par prestation via `event_vendors.rating`, moyenne affichée), ressources (`resources`) et **réservations avec détection de conflits** (`ReserveResourceAction` : chevauchement de créneaux refusé, événements annulés ignorés, dates obligatoires — test prioritaire CDC §20-7). Reste : médias (photos) via medialibrary ; programme horaire structuré.
 
 ## Workflow de statuts (CDC §8.2)
 

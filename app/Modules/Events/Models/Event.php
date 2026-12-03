@@ -136,4 +136,20 @@ class Event extends Model
     {
         return $this->hasMany(EventChecklist::class);
     }
+
+    /**
+     * @return HasMany<EventVendor, $this>
+     */
+    public function vendors(): HasMany
+    {
+        return $this->hasMany(EventVendor::class);
+    }
+
+    /**
+     * @return HasMany<EventResource, $this>
+     */
+    public function resources(): HasMany
+    {
+        return $this->hasMany(EventResource::class);
+    }
 }

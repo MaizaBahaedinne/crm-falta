@@ -36,6 +36,20 @@ interface ActivityRow {
     date: string | null;
 }
 
+interface VendorRow {
+    id: number;
+    service: string | null;
+    cost: string | null;
+    rating: number | null;
+    vendor: { id: number; name: string; type: string };
+}
+
+interface ResourceRow {
+    id: number;
+    quantity: number;
+    resource: { id: number; name: string; category: string | null };
+}
+
 interface EventDetail {
     id: number;
     reference: string;
@@ -63,6 +77,8 @@ interface EventDetail {
     manager: { id: number; name: string } | null;
     staff: StaffRow[];
     checklists: Checklist[];
+    vendors: VendorRow[];
+    resources: ResourceRow[];
 }
 
 const props = defineProps<{
@@ -72,6 +88,8 @@ const props = defineProps<{
     members: { id: number; name: string }[];
     clients: { id: number; name: string }[];
     concepts: { id: number; name: string }[];
+    availableVendors: { id: number; name: string; type: string }[];
+    availableResources: { id: number; name: string; category: string | null }[];
     can: { update: boolean; delete: boolean; confirm: boolean; cancel: boolean };
 }>();
 
@@ -163,6 +181,41 @@ function archiveEvent() {
     if (confirm('Archiver cet événement ?')) {
         router.delete(`/events/${props.event.id}`);
     }
+}
+
+const vendorForm = useForm({
+    vendor_id: null as number | null,
+    service: '',
+    cost: null as number | null,
+});
+
+function addVendor() {
+    vendorForm.post(`/events/${props.event.id}/vendors`, {
+        preserveScroll: true,
+        onSuccess: () => vendorForm.reset(),
+    });
+}
+
+function rateVendor(prestation: VendorRow, e: globalThis.Event) {
+    const rating = Number((e.target as HTMLSelectElement).value);
+    if (!rating) return;
+    router.put(
+        `/events/${props.event.id}/vendors/${prestation.id}`,
+        { rating },
+        { preserveScroll: true },
+    );
+}
+
+const resourceForm = useForm({
+    resource_id: null as number | null,
+    quantity: 1,
+});
+
+function reserveResource() {
+    resourceForm.post(`/events/${props.event.id}/resources`, {
+        preserveScroll: true,
+        onSuccess: () => resourceForm.reset(),
+    });
 }
 </script>
 
@@ -325,6 +378,100 @@ function archiveEvent() {
                         Créer
                     </button>
                 </form>
+            </section>
+        </div>
+
+        <div class="grid gap-6 lg:grid-cols-2">
+            <!-- Prestataires -->
+            <section class="rounded-xl border border-sidebar-border/70 p-4 dark:border-sidebar-border">
+                <h2 class="mb-3 font-semibold">Prestataires</h2>
+                <ul class="space-y-2">
+                    <li
+                        v-for="p in event.vendors"
+                        :key="p.id"
+                        class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-sidebar-border/40 px-3 py-2 text-sm"
+                    >
+                        <span>
+                            <span class="font-medium">{{ p.vendor.name }}</span>
+                            <span class="text-muted-foreground"> ({{ p.vendor.type }})</span>
+                            <span v-if="p.service" class="text-muted-foreground"> — {{ p.service }}</span>
+                            <span v-if="p.cost" class="text-muted-foreground"> · {{ p.cost }} TND</span>
+                        </span>
+                        <span class="flex items-center gap-2">
+                            <span v-if="p.rating" class="text-amber-500">{{ '★'.repeat(p.rating) }}</span>
+                            <select
+                                v-else-if="can.update"
+                                class="rounded-md border border-input bg-background px-2 py-1 text-xs"
+                                @change="rateVendor(p, $event)"
+                            >
+                                <option value="">Noter…</option>
+                                <option v-for="n in 5" :key="n" :value="n">{{ n }} ★</option>
+                            </select>
+                            <button
+                                v-if="can.update"
+                                type="button"
+                                class="text-xs text-destructive underline-offset-4 hover:underline"
+                                @click="router.delete(`/events/${event.id}/vendors/${p.id}`, { preserveScroll: true })"
+                            >
+                                Retirer
+                            </button>
+                        </span>
+                    </li>
+                    <li v-if="event.vendors.length === 0" class="text-sm text-muted-foreground">Aucun prestataire.</li>
+                </ul>
+                <form v-if="can.update" class="mt-3 flex flex-wrap gap-2" @submit.prevent="addVendor">
+                    <select v-model="vendorForm.vendor_id" required class="rounded-md border border-input bg-background px-3 py-2 text-sm">
+                        <option :value="null">Prestataire…</option>
+                        <option v-for="v in availableVendors" :key="v.id" :value="v.id">{{ v.name }} ({{ v.type }})</option>
+                    </select>
+                    <input v-model="vendorForm.service" placeholder="Prestation" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
+                    <input v-model.number="vendorForm.cost" type="number" min="0" step="0.001" placeholder="Coût (TND)" class="w-32 rounded-md border border-input bg-background px-3 py-2 text-sm" />
+                    <button type="submit" :disabled="vendorForm.processing" class="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground disabled:opacity-50">
+                        Affecter
+                    </button>
+                </form>
+            </section>
+
+            <!-- Ressources -->
+            <section class="rounded-xl border border-sidebar-border/70 p-4 dark:border-sidebar-border">
+                <h2 class="mb-3 font-semibold">Ressources réservées</h2>
+                <ul class="space-y-2">
+                    <li
+                        v-for="r in event.resources"
+                        :key="r.id"
+                        class="flex items-center justify-between rounded-md border border-sidebar-border/40 px-3 py-2 text-sm"
+                    >
+                        <span>
+                            <span class="font-medium">{{ r.resource.name }}</span>
+                            <span v-if="r.resource.category" class="text-muted-foreground"> ({{ r.resource.category }})</span>
+                            <span v-if="r.quantity > 1" class="text-muted-foreground"> × {{ r.quantity }}</span>
+                        </span>
+                        <button
+                            v-if="can.update"
+                            type="button"
+                            class="text-sm text-destructive underline-offset-4 hover:underline"
+                            @click="router.delete(`/events/${event.id}/resources/${r.id}`, { preserveScroll: true })"
+                        >
+                            Libérer
+                        </button>
+                    </li>
+                    <li v-if="event.resources.length === 0" class="text-sm text-muted-foreground">Aucune ressource réservée.</li>
+                </ul>
+                <form v-if="can.update" class="mt-3 flex flex-wrap gap-2" @submit.prevent="reserveResource">
+                    <select v-model="resourceForm.resource_id" required class="rounded-md border border-input bg-background px-3 py-2 text-sm">
+                        <option :value="null">Ressource…</option>
+                        <option v-for="r in availableResources" :key="r.id" :value="r.id">
+                            {{ r.name }}<template v-if="r.category"> ({{ r.category }})</template>
+                        </option>
+                    </select>
+                    <input v-model.number="resourceForm.quantity" type="number" min="1" class="w-20 rounded-md border border-input bg-background px-3 py-2 text-sm" />
+                    <button type="submit" :disabled="resourceForm.processing" class="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground disabled:opacity-50">
+                        Réserver
+                    </button>
+                </form>
+                <p v-if="resourceForm.errors.resource_id" class="mt-2 text-sm text-destructive">
+                    {{ resourceForm.errors.resource_id }}
+                </p>
             </section>
         </div>
 
