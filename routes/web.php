@@ -1,5 +1,6 @@
 <?php
 
+use App\Core\Security\Http\Controllers\TeamController;
 use App\Core\Tenancy\Http\Controllers\SwitchTenantController;
 use Illuminate\Support\Facades\Route;
 
@@ -9,6 +10,12 @@ Route::inertia('/', 'Welcome')->name('home');
 // (résolution serveur du tenant courant + scoping des permissions).
 Route::middleware(['auth', 'verified', 'tenant'])->group(function () {
     Route::inertia('dashboard', 'Dashboard')->name('dashboard');
+
+    // Équipe de l'agence (users.manage)
+    Route::get('team', [TeamController::class, 'index'])->name('team.index');
+    Route::post('team', [TeamController::class, 'store'])->name('team.store');
+    Route::put('team/{member}', [TeamController::class, 'update'])->name('team.update');
+    Route::delete('team/{member}', [TeamController::class, 'destroy'])->name('team.destroy');
 });
 
 // Changement d'agence (hors middleware tenant : l'utilisateur peut être

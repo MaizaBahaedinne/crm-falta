@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link, usePage } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import {
     Boxes,
     Building2,
@@ -10,6 +10,7 @@ import {
     ShieldCheck,
     Sparkles,
     UserPlus,
+    Users,
 } from '@lucide/vue';
 import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
@@ -44,6 +45,10 @@ const mainNavItems = computed<NavItem[]>(() => {
             { title: 'Prestataires', href: '/vendors', icon: Handshake },
             { title: 'Ressources', href: '/resources', icon: Boxes },
         );
+
+        if (page.props.auth.canManageTeam) {
+            items.push({ title: 'Équipe', href: '/team', icon: Users });
+        }
     }
 
     if (page.props.auth.isSuperAdmin) {
@@ -52,6 +57,13 @@ const mainNavItems = computed<NavItem[]>(() => {
 
     return items;
 });
+
+function switchTenant(e: Event) {
+    const tenantId = Number((e.target as HTMLSelectElement).value);
+    if (tenantId && tenantId !== page.props.auth.currentTenantId) {
+        router.post('/tenant/switch', { tenant_id: tenantId });
+    }
+}
 </script>
 
 <template>
@@ -66,6 +78,17 @@ const mainNavItems = computed<NavItem[]>(() => {
                     </SidebarMenuButton>
                 </SidebarMenuItem>
             </SidebarMenu>
+            <!-- Sélecteur d'agence (CDC §16) : visible si plusieurs agences -->
+            <select
+                v-if="page.props.auth.tenants.length > 1"
+                :value="page.props.auth.currentTenantId ?? ''"
+                class="mx-2 mb-1 rounded-md border border-sidebar-border bg-background px-2 py-1.5 text-xs group-data-[collapsible=icon]:hidden"
+                @change="switchTenant"
+            >
+                <option v-for="t in page.props.auth.tenants" :key="t.id" :value="t.id">
+                    {{ t.name }}
+                </option>
+            </select>
         </SidebarHeader>
 
         <SidebarContent>

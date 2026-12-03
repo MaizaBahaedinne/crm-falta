@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Core\Tenancy\TenantResolver;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -44,6 +45,16 @@ class HandleInertiaRequests extends Middleware
                 'hasTenant' => $request->user()
                     ? $request->user()->tenants()->where('status', 'active')->exists()
                     : false,
+                // Closure : évaluée après le middleware tenant (team id spatie posé).
+                'canManageTeam' => fn () => $request->user()?->can('users.manage') ?? false,
+                // Sélecteur d'agence (CDC §16) pour les membres multi-agences.
+                'tenants' => $request->user()
+                    ?->tenants()->where('status', 'active')->get(['tenants.id', 'tenants.name'])
+                    ->map(fn ($t) => ['id' => $t->id, 'name' => $t->name])
+                    ->values() ?? [],
+                'currentTenantId' => $request->hasSession()
+                    ? $request->session()->get(TenantResolver::SESSION_KEY)
+                    : null,
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];

@@ -14,6 +14,9 @@ export type Auth = {
     user: User;
     isSuperAdmin: boolean;
     hasTenant: boolean;
+    canManageTeam: boolean;
+    tenants: { id: number; name: string }[];
+    currentTenantId: number | null;
 };
 
 export type Passkey = {
