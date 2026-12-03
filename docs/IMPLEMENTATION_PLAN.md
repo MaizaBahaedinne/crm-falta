@@ -9,7 +9,9 @@ Livrables : `PROJECT_AUDIT.md`, `ARCHITECTURE.md`, ce plan, `SPECIFICATIONS.md` 
 
 **Compatibilités vérifiées sur Packagist le 2026-12-03** : Laravel 13.45 ✅, Inertia-Laravel 3.8 ✅, Fortify 1.44 ✅, Sanctum 4.5 ✅, spatie/permission 8.5 ✅, Horizon 5.52 ✅, activitylog 5.1 ✅, Pest 5.3 ✅, Larastan 3.15 ✅, Ziggy 2.7 ✅, dompdf 3.1 ✅, maatwebsite/excel 4.0 ✅, query-builder 7.3 ✅, medialibrary 11.23 ✅, Scramble 0.13 ✅.
 
-## Phase 1 — Core SaaS (CDC §22)
+## Phase 1 — Core SaaS (CDC §22) ✅ livrée le 2026-12-03 (commit `5a18ff6`)
+
+État : squelette Laravel 13.45 + kit Vue (Inertia/TS/Tailwind 4/shadcn-vue), multi-tenancy complet (voir `docs/TENANCY.md`), Fortify (2FA/passkeys), spatie teams, espace `/saas`, 66 tests verts, Pint/Larastan 7/vue-tsc OK. Reste en local : installer MariaDB/Redis natifs (Homebrew à réparer via sudo, voir README) — fallback SQLite en place.
 
 1. **Services locaux** : `brew install mariadb redis && brew services start mariadb redis` (installation native, alignée sur la production CyberPanel = MariaDB). La stack Docker fournie reste **optionnelle** (autre poste, CI locale, parité).
 2. `laravel new` → squelette **Laravel 13** + Inertia Vue 3 TypeScript, Tailwind 4, shadcn-vue, Ziggy.
