@@ -1,0 +1,108 @@
+# Falta Event OS — Plan d'implémentation
+
+> Version 2 — alignée sur `docs/SPECIFICATIONS.md` v1.0 (reçu le 2026-12-03) et son phasage §22.
+> Règle du CDC : ne pas développer l'ensemble en une seule opération ; chaque phase est validée avant la suivante.
+
+## Phase 0 — Analyse et préparation ✅ (livrée, en attente de validation)
+
+Livrables : `PROJECT_AUDIT.md`, `ARCHITECTURE.md`, ce plan, `SPECIFICATIONS.md` (enregistré), `.github/copilot-instructions.md`, `.env.example`, stack Docker (MySQL 8.4, Redis 7.4, Mailpit, MinIO), pipeline CI.
+
+**Compatibilités vérifiées sur Packagist le 2026-12-03** : Laravel 13.45 ✅, Inertia-Laravel 3.8 ✅, Fortify 1.44 ✅, Sanctum 4.5 ✅, spatie/permission 8.5 ✅, Horizon 5.52 ✅, activitylog 5.1 ✅, Pest 5.3 ✅, Larastan 3.15 ✅, Ziggy 2.7 ✅, dompdf 3.1 ✅, maatwebsite/excel 4.0 ✅, query-builder 7.3 ✅, medialibrary 11.23 ✅, Scramble 0.13 ✅.
+
+## Phase 1 — Core SaaS (CDC §22)
+
+1. **Services locaux** : `brew install mariadb redis && brew services start mariadb redis` (installation native, alignée sur la production CyberPanel = MariaDB). La stack Docker fournie reste **optionnelle** (autre poste, CI locale, parité).
+2. `laravel new` → squelette **Laravel 13** + Inertia Vue 3 TypeScript, Tailwind 4, shadcn-vue, Ziggy.
+3. Outillage : Pint, Larastan (niveau 6), Pest 5 + plugin arch, Husky facultatif.
+4. **Tenancy** (`app/Core/Tenancy`) : Tenant, TenantContext, TenantResolver, TenantMiddleware, TenantService, trait `BelongsToTenant`, `TenantAwareJob`, règle `SameTenant` + migrations `tenants`, `plans`, `tenant_subscriptions`, `tenant_user`.
+5. **Auth** : Fortify (login, reset, MFA/2FA pour admins), Sanctum (`/api/v1`).
+6. **Sécurité** : spatie/permission (12 rôles du CDC §6 + permissions granulaires), policies de base, activity log.
+7. **Super Admin SaaS** : espace `/saas` séparé, gestion tenants/plans/quotas, accès support audité.
+8. **Layout UI** : navigation latérale, header + recherche, sélecteur de tenant, mode clair/sombre, i18n fr (socle ar/en RTL-ready).
+9. **Tests d'isolation tenant** (prioritaires CDC §20) + tests d'architecture.
+
+**Critères de sortie** : CI verte (pint, larastan, pest matrice PHP 8.3–8.5 sur MySQL+Redis), tests d'isolation A/B passants, login + dashboard fonctionnels, seeder système (rôles/permissions/plans) séparé du seeder démo.
+
+## Phases 2 → 9 (ordre imposé par le CDC §22)
+
+| Phase | Périmètre | Packages additionnels (compat. vérifiée avant require) |
+|---|---|---|
+| 2 — CRM & Sales | Clients, contacts, leads, opportunités, pipeline Kanban, historique | `maatwebsite/excel` (import/export), `spatie/laravel-query-builder` |
+| 3 — Event Management | Catalogue concepts, événements, workflow statuts, planning/calendrier, checklists, prestataires, ressources, équipes | `spatie/laravel-medialibrary` (photos/documents) |
+| 4 — Finance | Devis versionnés, factures, paiements partiels, dépenses, budgets, rentabilité, multi-devises TND/EUR/USD | `barryvdh/laravel-dompdf` (PDF) |
+| 5 — Marketing & communication | Email marketing multi-fournisseurs, WhatsApp Business Platform (webhooks signés, idempotence), réseaux sociaux (API officielles Meta), conversations | SDK Meta/WhatsApp selon disponibilité |
+| 6 — Automatisation & IA | Workflow engine (triggers/conditions/actions/retries/anti-boucle), interface `AIProvider` multi-fournisseurs, assistant événementiel | SDK Anthropic (`claude-sonnet-5-5` par défaut, configurable) |
+| 7 — PWA | Manifest, service worker Workbox, push, offline autorisé + sync différée | `vite-plugin-pwa` |
+| 8 — Commercialisation SaaS | Abonnements, quotas, onboarding, facturation SaaS, supervision | — |
+| 9 — Stabilisation | Audit sécurité, tests de charge, tests séparation tenants, optimisation SQL, monitoring, déploiement | — |
+
+Chaque module respecte les critères d'acceptation du CDC §23 (migrations, modèles, validations, permissions, isolation tenant, UI, tests, documentation) avant d'être déclaré terminé.
+
+---
+
+## 2. Dépendances Composer / npm prévues (phase 1)
+
+**Composer (require)** : `laravel/framework ^13`, `inertiajs/inertia-laravel ^3`, `laravel/fortify ^1.44`, `laravel/sanctum ^4`, `laravel/horizon ^5`, `spatie/laravel-permission ^8`, `spatie/laravel-activitylog ^5`, `tightenco/ziggy ^2`, `dedoc/scramble` (OpenAPI), `league/flysystem-aws-s3-v3 ^3` (S3/MinIO).
+**Composer (dev)** : `pestphp/pest ^5` + `pest-plugin-laravel` + `pest-plugin-arch`, `larastan/larastan ^3`, `laravel/pint ^1`, `laravel/telescope` (local), `barryvdh/laravel-debugbar` (local), `fakerphp/faker`.
+**npm** : `vue ^3`, `@inertiajs/vue3`, `typescript`, `vue-tsc`, `vite ^7`, `tailwindcss ^4`, `@tailwindcss/vite`, `shadcn-vue` (+ `reka-ui`), `apexcharts` + `vue3-apexcharts`, `vite-plugin-pwa` + `workbox-*`, `ziggy-js`, `axios`.
+
+Contraintes : `"php": "^8.3"` ; matrice CI 8.3 / 8.4 / 8.5 (local = 8.5, cf. risque R3 de l'audit).
+
+---
+
+## 3. Environnements
+
+### Développement (local natif par défaut, Docker optionnel)
+
+- **Par défaut (recommandé ici)** : PHP 8.5 herd-lite existant + MariaDB et Redis via Homebrew (`127.0.0.1`), `php artisan serve` (:8000) + `npm run dev` (Vite :5173), mail en driver `log` (ou Mailpit via brew), stockage disque `local`.
+- **Optionnel** : `docker compose up -d` (php-fpm 8.5, nginx :8080, MariaDB, Redis 7.4, Mailpit, MinIO, Horizon) pour un poste sans services natifs ou pour reproduire la prod conteneurisée. Dans ce cas, remplacer les hôtes `127.0.0.1` du `.env` par les noms de services (`mariadb`, `redis`, `mailpit`, `minio`).
+- La CI ne dépend ni de l'un ni de l'autre : GitHub Actions fournit ses propres services MariaDB/Redis.
+
+### Test
+
+- Exécution rapide locale : SQLite en mémoire via `phpunit.xml`, queue/cache `array`/`sync`, stockage `local` fake.
+- CI (fidélité) : MariaDB 10.11 + Redis 7 en services GitHub Actions, base `falta_test`.
+- Seeders démo strictement séparés des seeders système (CDC §23) ; jamais de données fictives en production.
+
+### Production — VPS OVH + CyberPanel (décision du 2026-12-03, sans Docker)
+
+Cible : OpenLiteSpeed (CyberPanel), déploiement natif. Points de cadrage à traiter en phase 9 (`docs/DEPLOYMENT.md` dédié) :
+
+- **PHP** : lsphp **8.3 minimum** (vérifier la version lsphp disponible sur le CyberPanel installé) + extensions `pdo_mysql`, `redis`, `intl`, `bcmath`, `gd`, `zip` + OPcache.
+- **Base de données — tranché le 2026-12-03 (option 2)** : **MariaDB de CyberPanel** (écart au CDC §3 « MySQL 8.4 » assumé et documenté dans ARCHITECTURE.md §7). Driver Laravel `mariadb` ; vérifier que le VPS fournit MariaDB ≥ 10.11 LTS (minimum driver : 10.10) ; dev et CI alignés sur MariaDB.
+- **Redis** : `apt install redis-server` sur le VPS (bind 127.0.0.1 + mot de passe).
+- **Horizon** : service systemd (`php artisan horizon`) + `supervisord` ou systemd restart ; **scheduler** : cron `* * * * * php artisan schedule:run`.
+- **vhost OpenLiteSpeed** : docroot sur `public/`, règles de réécriture Laravel, HTTPS Let's Encrypt via CyberPanel.
+- **Stockage S3 (CDC §3)** : OVH Object Storage (S3-compatible) en production ; disque local acceptable au tout début.
+- **Déploiement** : GitHub Actions → rsync/SSH vers le VPS (build Vite en CI, `composer install --no-dev`, migrations, cache config/routes), à mettre en place en phase 9.
+- `APP_DEBUG=false`, sauvegardes BDD quotidiennes, monitoring, validation fiscale avant mise en production (CDC §9.2).
+
+---
+
+## 4. Pipeline GitHub Actions (`.github/workflows/ci.yml`, livré)
+
+Déclencheurs : `push`/`pull_request` sur `main`. Jobs neutralisés tant que `composer.json` n'existe pas (pas de CI rouge sur le repo documentation).
+
+| Job | Contenu |
+|---|---|
+| `lint` | Pint `--test` |
+| `static-analysis` | Larastan |
+| `tests` | Matrice PHP 8.3/8.4/8.5, services MariaDB 10.11 + Redis 7, Pest |
+| `frontend` | Node 22, `npm ci`, `vue-tsc` + `npm run build` (le type-check TS sera ajouté au script build) |
+
+Évolutions : `composer audit`, tests de charge (phase 9), déploiement.
+
+---
+
+## 5. Fichiers créés / à créer
+
+### Créés en phase 0 (aucune suppression, aucun code métier)
+
+- `docs/SPECIFICATIONS.md` (cahier des charges v1.0 enregistré), `docs/PROJECT_AUDIT.md`, `docs/ARCHITECTURE.md`, `docs/IMPLEMENTATION_PLAN.md`
+- `.github/copilot-instructions.md` (condensé opérationnel du CDC)
+- `.env.example`, `docker-compose.yml`, `docker/php/{Dockerfile,php.ini}`, `docker/nginx/default.conf`
+- `.github/workflows/ci.yml`
+
+### À créer en phase 1 (après validation de la phase 0)
+
+Squelette Laravel 13 complet, `phpunit.xml`, `phpstan.neon`, `pint.json`, `tsconfig.json`, `vite.config.ts`, `app/Core/Tenancy/*`, migrations SaaS/auth, seeders système, layout Inertia, `README.md` (installation), `docs/{tenancy,database,security}.md`.

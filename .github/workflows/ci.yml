@@ -1,0 +1,116 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # Détecte la présence du squelette applicatif : tant que composer.json
+  # n'existe pas (phase 0 : repo documentation seule), les jobs sont sautés
+  # proprement au lieu d'échouer.
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      has-backend: ${{ steps.check.outputs.backend }}
+      has-frontend: ${{ steps.check.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        run: |
+          [ -f composer.json ] && echo "backend=true" >> "$GITHUB_OUTPUT" || echo "backend=false" >> "$GITHUB_OUTPUT"
+          [ -f package.json ] && echo "frontend=true" >> "$GITHUB_OUTPUT" || echo "frontend=false" >> "$GITHUB_OUTPUT"
+
+  lint:
+    needs: detect
+    if: needs.detect.outputs.has-backend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          coverage: none
+      - uses: ramsey/composer-install@v3
+      - name: Pint (style de code)
+        run: vendor/bin/pint --test
+
+  static-analysis:
+    needs: detect
+    if: needs.detect.outputs.has-backend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          coverage: none
+      - uses: ramsey/composer-install@v3
+      - name: Larastan
+        run: vendor/bin/phpstan analyse --memory-limit=1G
+
+  tests:
+    needs: detect
+    if: needs.detect.outputs.has-backend == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["8.3", "8.4", "8.5"]
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_DATABASE: falta_test
+          MARIADB_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_mysql, redis, bcmath, intl, zip, gd
+          coverage: none
+      - uses: ramsey/composer-install@v3
+      - name: Préparer l'application
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+      - name: Tests (Pest)
+        env:
+          DB_CONNECTION: mariadb
+          DB_HOST: 127.0.0.1
+          DB_DATABASE: falta_test
+          DB_USERNAME: root
+          DB_PASSWORD: root
+          REDIS_HOST: 127.0.0.1
+        run: vendor/bin/pest --ci
+
+  frontend:
+    needs: detect
+    if: needs.detect.outputs.has-frontend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run build
