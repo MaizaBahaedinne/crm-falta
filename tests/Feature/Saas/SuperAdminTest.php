@@ -48,8 +48,9 @@ it('le super admin n\'a pas d\'accès métier implicite aux données des agences
     $admin = User::factory()->create();
     $admin->forceFill(['is_super_admin' => true])->save();
 
-    // Sans appartenance à une agence, l'espace métier reste interdit (CDC §21).
-    $this->actingAs($admin)->get('/dashboard')->assertForbidden();
+    // Sans appartenance à une agence, pas d'accès métier (CDC §21) :
+    // il est renvoyé vers son espace plateforme.
+    $this->actingAs($admin)->get('/dashboard')->assertRedirect(route('saas.dashboard'));
 });
 
 it('suspend et réactive une agence', function () {

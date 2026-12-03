@@ -27,6 +27,12 @@ class IdentifyTenant
         $tenant = $this->resolver->resolve($request);
 
         if ($tenant === null) {
+            // Un Super Admin sans agence est renvoyé vers son espace
+            // plateforme plutôt que de recevoir un 403 brut.
+            if ($request->user()?->isSuperAdmin()) {
+                return redirect()->route('saas.dashboard');
+            }
+
             abort(403, 'Aucune agence active associée à ce compte.');
         }
 
