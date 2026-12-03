@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\CRM\CrmServiceProvider;
+use App\Modules\Events\EventsServiceProvider;
 use App\Providers\AppServiceProvider;
 use App\Providers\FortifyServiceProvider;
 use App\Providers\TenancyServiceProvider;
@@ -10,4 +11,5 @@ return [
     FortifyServiceProvider::class,
     TenancyServiceProvider::class,
     CrmServiceProvider::class,
+    EventsServiceProvider::class,
 ];

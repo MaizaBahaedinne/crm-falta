@@ -30,7 +30,7 @@ Livrables : `PROJECT_AUDIT.md`, `ARCHITECTURE.md`, ce plan, `SPECIFICATIONS.md` 
 | Phase | Périmètre | Packages additionnels (compat. vérifiée avant require) |
 |---|---|---|
 | 2 — CRM & Sales ✅ **livrée le 2026-12-03** | Clients + contacts + export CSV + doublons, leads + conversion, opportunités, pipeline Kanban 8 étapes, historique activitylog — voir `docs/modules/CRM.md` | (import Excel différé) |
-| 3 — Event Management | Catalogue concepts, événements, workflow statuts, planning/calendrier, checklists, prestataires, ressources, équipes | `spatie/laravel-medialibrary` (photos/documents) |
+| 3 — Event Management ✅ **itération 3a livrée le 2026-12-03** | Catalogue concepts (préchargé CDC), événements + référence auto, workflow statuts contrôlé, planning liste/calendrier, checklists, équipes — voir `docs/modules/EVENTS.md`. **Reste (3b)** : prestataires, ressources + conflits de réservation, médias | `spatie/laravel-medialibrary` (3b) |
 | 4 — Finance | Devis versionnés, factures, paiements partiels, dépenses, budgets, rentabilité, multi-devises TND/EUR/USD | `barryvdh/laravel-dompdf` (PDF) |
 | 5 — Marketing & communication | Email marketing multi-fournisseurs, WhatsApp Business Platform (webhooks signés, idempotence), réseaux sociaux (API officielles Meta), conversations | SDK Meta/WhatsApp selon disponibilité |
 | 6 — Automatisation & IA | Workflow engine (triggers/conditions/actions/retries/anti-boucle), interface `AIProvider` multi-fournisseurs, assistant événementiel | SDK Anthropic (`claude-sonnet-5-5` par défaut, configurable) |

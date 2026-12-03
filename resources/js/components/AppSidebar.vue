@@ -2,8 +2,10 @@
 import { Link } from '@inertiajs/vue3';
 import {
     Building2,
+    CalendarDays,
     KanbanSquare,
     LayoutGrid,
+    Sparkles,
     UserPlus,
 } from '@lucide/vue';
 import AppLogo from '@/components/AppLogo.vue';
@@ -41,6 +43,16 @@ const mainNavItems: NavItem[] = [
         title: 'Pipeline',
         href: '/crm/pipeline',
         icon: KanbanSquare,
+    },
+    {
+        title: 'Événements',
+        href: '/events',
+        icon: CalendarDays,
+    },
+    {
+        title: 'Catalogue',
+        href: '/concepts',
+        icon: Sparkles,
     },
 ];
 </script>

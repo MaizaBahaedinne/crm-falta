@@ -11,6 +11,7 @@ use App\Modules\CRM\Models\Client;
 use App\Modules\CRM\Models\Lead;
 use App\Modules\CRM\Models\Opportunity;
 use App\Modules\CRM\Models\Pipeline;
+use App\Modules\Events\Models\Event;
 use Illuminate\Database\Seeder;
 
 /**
@@ -57,6 +58,13 @@ class DemoSeeder extends Seeder
                             'owner_id' => $owner->id,
                         ]);
                     }
+                }
+
+                foreach ($clients->take(3) as $client) {
+                    Event::factory()->create([
+                        'client_id' => $client->id,
+                        'manager_id' => $owner->id,
+                    ]);
                 }
             });
         }
