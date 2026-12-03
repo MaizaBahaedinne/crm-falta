@@ -1,5 +1,10 @@
 name: falta
 
+# Stack Docker OPTIONNELLE pour le développement (la production est un
+# déploiement natif sur VPS CyberPanel, et le dev local utilise les
+# services installés sur la machine). Volontairement minimale :
+# app PHP + nginx + MySQL + Mailpit.
+
 services:
   app:
     build:
@@ -9,12 +14,8 @@ services:
     working_dir: /var/www/html
     volumes:
       - .:/var/www/html
-    environment:
-      PHP_IDE_CONFIG: serverName=falta
     depends_on:
-      mariadb:
-        condition: service_healthy
-      redis:
+      mysql:
         condition: service_healthy
     networks: [falta]
 
@@ -29,52 +30,22 @@ services:
     depends_on: [app]
     networks: [falta]
 
-  horizon:
-    build:
-      context: .
-      dockerfile: docker/php/Dockerfile
-    container_name: falta-horizon
-    working_dir: /var/www/html
-    command: ["sh", "-c", "php artisan horizon || sleep infinity"]
-    volumes:
-      - .:/var/www/html
-    depends_on:
-      mariadb:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    networks: [falta]
-
-  mariadb:
-    image: mariadb:10.11
-    container_name: falta-mariadb
+  mysql:
+    image: mysql:8.4
+    container_name: falta-mysql
     ports:
       - "3306:3306"
     environment:
-      MARIADB_DATABASE: falta
-      MARIADB_USER: falta
-      MARIADB_PASSWORD: secret
-      MARIADB_ROOT_PASSWORD: root
+      MYSQL_DATABASE: falta
+      MYSQL_USER: falta
+      MYSQL_PASSWORD: secret
+      MYSQL_ROOT_PASSWORD: root
     volumes:
-      - mariadb-data:/var/lib/mysql
+      - mysql-data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
       interval: 5s
       timeout: 5s
-      retries: 10
-    networks: [falta]
-
-  redis:
-    image: redis:7.4-alpine
-    container_name: falta-redis
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis-data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
       retries: 10
     networks: [falta]
 
@@ -86,30 +57,9 @@ services:
       - "8025:8025"
     networks: [falta]
 
-  minio:
-    image: minio/minio:latest
-    container_name: falta-minio
-    command: server /data --console-address ":9001"
-    ports:
-      - "9000:9000"
-      - "9001:9001"
-    environment:
-      MINIO_ROOT_USER: falta
-      MINIO_ROOT_PASSWORD: secret-minio
-    volumes:
-      - minio-data:/data
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    networks: [falta]
-
 networks:
   falta:
     driver: bridge
 
 volumes:
-  mariadb-data:
-  redis-data:
-  minio-data:
+  mysql-data:

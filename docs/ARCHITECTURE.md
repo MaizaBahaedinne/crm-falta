@@ -12,8 +12,8 @@
 | Frontend | **Vue 3 + TypeScript + Inertia.js** | `inertiajs/inertia-laravel` v3.8 ✅ |
 | UI | **Tailwind CSS 4 + shadcn-vue** | ✅ |
 | Graphiques | **ApexCharts** (vue3-apexcharts) | ✅ |
-| BDD | **MariaDB** (≥ 10.11 LTS, driver Laravel `mariadb`) — écart CDC validé le 2026-12-03 | ✅ |
-| Cache / Queue | **Redis 7.4** + **Horizon** v5.52 | ✅ (phpredis local présent) |
+| BDD | **MySQL standard** (driver `mysql`, compatible avec la base MariaDB de CyberPanel sans changement) | ✅ |
+| Cache / Queue / Sessions | **database** (simplicité — décision du 2026-12-03) ; Redis + Horizon seront introduits en phase 5 avec les traitements lourds | ✅ |
 | Auth | **Fortify** v1.44 (+ MFA/2FA intégré) | ✅ |
 | API | **Sanctum** v4.5, préfixe `/api/v1` | ✅ |
 | Permissions | **spatie/laravel-permission** v8.5 | ✅ |
@@ -91,7 +91,7 @@ crm-falta/
 
 1. Contrôleurs fins → FormRequests (validation) → Services/Actions (métier) → Policies (autorisation).
 2. Transactions SQL sur toute opération financière ou multi-entités.
-3. Jobs (queue Redis) pour tout traitement asynchrone ; Events/Listeners pour les automatisations.
+3. Jobs (queue `database` pour l'instant, Redis en phase 5) pour tout traitement asynchrone ; Events/Listeners pour les automatisations.
 4. Montants en `DECIMAL` (value object `Money`), jamais `FLOAT` ; taux de change historisés.
 5. Soft deletes pour les entités archivables ; **jamais de suppression des données financières**.
 6. API `/api/v1` : pagination, filtres, réponses JSON homogènes, rate limiting, documentation OpenAPI (Scramble).
@@ -105,7 +105,7 @@ crm-falta/
 HTTP → TenantMiddleware (résolution tenant) → Route → FormRequest → Policy
      → Controller → Service/Action (transaction si nécessaire)
      → Modèle TenantScoped → Event de domaine → Listeners / Automation
-     → TenantAwareJob (Redis/Horizon) → Mail / WhatsApp / Notification
+     → TenantAwareJob (queue) → Mail / WhatsApp / Notification
 Inertia ← Resource/DTO typé ← Controller          (pages Vue 3 + TS)
 ```
 
@@ -118,4 +118,5 @@ Inertia ← Resource/DTO typé ← Controller          (pages Vue 3 + TS)
 | Doc API | `dedoc/scramble` (OpenAPI auto) | Exigence §18 « Documentation OpenAPI » sans annotation manuelle |
 | Tables spatie | `role_has_permissions`/`model_has_roles` au lieu de `role_permissions`/`user_roles` | Conventions du package imposé §3 ; équivalence fonctionnelle documentée dans docs/database.md |
 | Docker | Optionnel (dev/CI uniquement), **pas en production** | Décision du 2026-12-03 : déploiement natif sur VPS OVH + CyberPanel (OpenLiteSpeed) ; voir IMPLEMENTATION_PLAN.md §3 |
-| Base de données | **MariaDB** au lieu de MySQL 8.4 (CDC §3) | Décision utilisateur du 2026-12-03 (option 2) : MariaDB est la BDD de CyberPanel ; dev/CI alignés sur MariaDB pour la fidélité ; driver Laravel `mariadb` natif |
+| Base de données | Driver **`mysql` standard** (CDC §3 : MySQL 8.4) | Décision utilisateur du 2026-12-03 : « une base MySQL simple ». Le driver standard fonctionne à l'identique avec la base MariaDB fournie par CyberPanel — aucun réglage au déploiement |
+| Redis / Horizon | **Différés à la phase 5** ; cache/sessions/queues sur `database` d'ici là | Décision utilisateur du 2026-12-03 : simplicité d'abord ; Redis ne devient utile qu'avec les campagnes et traitements de masse (CDC §11-13) |

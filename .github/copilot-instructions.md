@@ -9,7 +9,7 @@ SaaS multi-tenant de gestion événementielle (ERP/CRM) pour agences événement
 
 ## Stack imposée
 
-Laravel 13 · PHP ≥ 8.3 · Vue 3 + TypeScript + Inertia.js · Tailwind CSS 4 + shadcn-vue · MySQL 8.4 · Redis + Horizon · Fortify (auth + MFA) · Sanctum (`/api/v1`) · spatie/laravel-permission · Pest · ApexCharts · Vite · PWA (Workbox) · stockage S3 compatible · Docker · GitHub Actions.
+Laravel 13 · PHP ≥ 8.3 · Vue 3 + TypeScript + Inertia.js · Tailwind CSS 4 + shadcn-vue · MySQL (driver standard, compatible MariaDB CyberPanel) · Fortify (auth + MFA) · Sanctum (`/api/v1`) · spatie/laravel-permission · Pest · ApexCharts · Vite · PWA (Workbox) · stockage S3 compatible · GitHub Actions. **Redis + Horizon : différés à la phase 5** — d'ici là, sessions/cache/queues sur le driver `database` (décision utilisateur du 2026-12-03, « simple avant tout »).
 
 Ne pas introduire d'autre framework majeur sans justification documentée. Vérifier la compatibilité Laravel 13 de tout package avant `composer require`.
 
@@ -58,4 +58,4 @@ Ne pas introduire d'autre framework majeur sans justification documentée. Véri
 ## Qualité et CI
 
 - `vendor/bin/pint --test`, `vendor/bin/phpstan analyse`, `vendor/bin/pest` et `vue-tsc` doivent être verts avant tout commit.
-- CI GitHub Actions : lint + analyse statique + tests (matrice PHP 8.3/8.4/8.5, MySQL 8.4 + Redis) + build front à chaque PR.
+- CI GitHub Actions : lint + analyse statique + tests (matrice PHP 8.3/8.4/8.5, MySQL 8.4) + build front à chaque PR.

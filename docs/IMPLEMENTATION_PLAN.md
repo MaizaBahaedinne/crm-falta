@@ -11,9 +11,9 @@ Livrables : `PROJECT_AUDIT.md`, `ARCHITECTURE.md`, ce plan, `SPECIFICATIONS.md` 
 
 ## Phase 1 — Core SaaS (CDC §22) ✅ livrée le 2026-12-03 (commit `5a18ff6`)
 
-État : squelette Laravel 13.45 + kit Vue (Inertia/TS/Tailwind 4/shadcn-vue), multi-tenancy complet (voir `docs/TENANCY.md`), Fortify (2FA/passkeys), spatie teams, espace `/saas`, 66 tests verts, Pint/Larastan 7/vue-tsc OK. Reste en local : installer MariaDB/Redis natifs (Homebrew à réparer via sudo, voir README) — fallback SQLite en place.
+État : squelette Laravel 13.45 + kit Vue (Inertia/TS/Tailwind 4/shadcn-vue), multi-tenancy complet (voir `docs/TENANCY.md`), Fortify (2FA/passkeys), spatie teams, espace `/saas`, 66 tests verts, Pint/Larastan 7/vue-tsc OK. **Simplification du 2026-12-03 (demande utilisateur)** : base **MySQL simple** (driver standard, compatible MariaDB CyberPanel) ; **Redis/Horizon retirés** — cache, sessions et queues sur `database` jusqu'à la phase 5. En local : fallback SQLite en place tant que MySQL n'est pas installé (Homebrew à réparer via sudo, voir README).
 
-1. **Services locaux** : `brew install mariadb redis && brew services start mariadb redis` (installation native, alignée sur la production CyberPanel = MariaDB). La stack Docker fournie reste **optionnelle** (autre poste, CI locale, parité).
+1. **Services locaux** : `brew install mysql && brew services start mysql` — c'est tout (Redis différé à la phase 5). La stack Docker fournie reste **optionnelle**.
 2. `laravel new` → squelette **Laravel 13** + Inertia Vue 3 TypeScript, Tailwind 4, shadcn-vue, Ziggy.
 3. Outillage : Pint, Larastan (niveau 6), Pest 5 + plugin arch, Husky facultatif.
 4. **Tenancy** (`app/Core/Tenancy`) : Tenant, TenantContext, TenantResolver, TenantMiddleware, TenantService, trait `BelongsToTenant`, `TenantAwareJob`, règle `SameTenant` + migrations `tenants`, `plans`, `tenant_subscriptions`, `tenant_user`.
@@ -23,7 +23,7 @@ Livrables : `PROJECT_AUDIT.md`, `ARCHITECTURE.md`, ce plan, `SPECIFICATIONS.md` 
 8. **Layout UI** : navigation latérale, header + recherche, sélecteur de tenant, mode clair/sombre, i18n fr (socle ar/en RTL-ready).
 9. **Tests d'isolation tenant** (prioritaires CDC §20) + tests d'architecture.
 
-**Critères de sortie** : CI verte (pint, larastan, pest matrice PHP 8.3–8.5 sur MySQL+Redis), tests d'isolation A/B passants, login + dashboard fonctionnels, seeder système (rôles/permissions/plans) séparé du seeder démo.
+**Critères de sortie** : CI verte (pint, larastan, pest matrice PHP 8.3–8.5 sur MySQL), tests d'isolation A/B passants, login + dashboard fonctionnels, seeder système (rôles/permissions/plans) séparé du seeder démo.
 
 ## Phases 2 → 9 (ordre imposé par le CDC §22)
 
@@ -56,14 +56,14 @@ Contraintes : `"php": "^8.3"` ; matrice CI 8.3 / 8.4 / 8.5 (local = 8.5, cf. ris
 
 ### Développement (local natif par défaut, Docker optionnel)
 
-- **Par défaut (recommandé ici)** : PHP 8.5 herd-lite existant + MariaDB et Redis via Homebrew (`127.0.0.1`), `php artisan serve` (:8000) + `npm run dev` (Vite :5173), mail en driver `log` (ou Mailpit via brew), stockage disque `local`.
-- **Optionnel** : `docker compose up -d` (php-fpm 8.5, nginx :8080, MariaDB, Redis 7.4, Mailpit, MinIO, Horizon) pour un poste sans services natifs ou pour reproduire la prod conteneurisée. Dans ce cas, remplacer les hôtes `127.0.0.1` du `.env` par les noms de services (`mariadb`, `redis`, `mailpit`, `minio`).
-- La CI ne dépend ni de l'un ni de l'autre : GitHub Actions fournit ses propres services MariaDB/Redis.
+- **Par défaut (recommandé ici)** : PHP 8.5 herd-lite existant + MySQL via Homebrew (`127.0.0.1`), `php artisan serve` (:8000) + `npm run dev` (Vite :5173), mail en driver `log`, sessions/cache/queues sur `database`, stockage disque `local`. Fallback SQLite possible tant que MySQL n'est pas installé.
+- **Optionnel** : `docker compose up -d` (php-fpm 8.5, nginx :8080, MySQL 8.4, Mailpit) pour un poste sans services natifs. Dans ce cas, remplacer `DB_HOST=127.0.0.1` par `mysql` et `MAIL_HOST` par `mailpit`.
+- La CI ne dépend ni de l'un ni de l'autre : GitHub Actions fournit son propre service MySQL.
 
 ### Test
 
 - Exécution rapide locale : SQLite en mémoire via `phpunit.xml`, queue/cache `array`/`sync`, stockage `local` fake.
-- CI (fidélité) : MariaDB 10.11 + Redis 7 en services GitHub Actions, base `falta_test`.
+- CI (fidélité) : MySQL 8.4 en service GitHub Actions, base `falta_test`.
 - Seeders démo strictement séparés des seeders système (CDC §23) ; jamais de données fictives en production.
 
 ### Production — VPS OVH + CyberPanel (décision du 2026-12-03, sans Docker)
@@ -71,9 +71,8 @@ Contraintes : `"php": "^8.3"` ; matrice CI 8.3 / 8.4 / 8.5 (local = 8.5, cf. ris
 Cible : OpenLiteSpeed (CyberPanel), déploiement natif. Points de cadrage à traiter en phase 9 (`docs/DEPLOYMENT.md` dédié) :
 
 - **PHP** : lsphp **8.3 minimum** (vérifier la version lsphp disponible sur le CyberPanel installé) + extensions `pdo_mysql`, `redis`, `intl`, `bcmath`, `gd`, `zip` + OPcache.
-- **Base de données — tranché le 2026-12-03 (option 2)** : **MariaDB de CyberPanel** (écart au CDC §3 « MySQL 8.4 » assumé et documenté dans ARCHITECTURE.md §7). Driver Laravel `mariadb` ; vérifier que le VPS fournit MariaDB ≥ 10.11 LTS (minimum driver : 10.10) ; dev et CI alignés sur MariaDB.
-- **Redis** : `apt install redis-server` sur le VPS (bind 127.0.0.1 + mot de passe).
-- **Horizon** : service systemd (`php artisan horizon`) + `supervisord` ou systemd restart ; **scheduler** : cron `* * * * * php artisan schedule:run`.
+- **Base de données — simplifiée le 2026-12-03** : driver **`mysql` standard** ; il fonctionne tel quel avec la base fournie par CyberPanel (MariaDB) comme avec un MySQL dédié — aucune configuration particulière.
+- **Redis / Horizon — différés à la phase 5** : d'ici là, sessions/cache/queues sur `database` et un simple worker `php artisan queue:work` (systemd) quand les premiers jobs arriveront ; **scheduler** : cron `* * * * * php artisan schedule:run`.
 - **vhost OpenLiteSpeed** : docroot sur `public/`, règles de réécriture Laravel, HTTPS Let's Encrypt via CyberPanel.
 - **Stockage S3 (CDC §3)** : OVH Object Storage (S3-compatible) en production ; disque local acceptable au tout début.
 - **Déploiement** : GitHub Actions → rsync/SSH vers le VPS (build Vite en CI, `composer install --no-dev`, migrations, cache config/routes), à mettre en place en phase 9.
@@ -89,7 +88,7 @@ Déclencheurs : `push`/`pull_request` sur `main`. Jobs neutralisés tant que `co
 |---|---|
 | `lint` | Pint `--test` |
 | `static-analysis` | Larastan |
-| `tests` | Matrice PHP 8.3/8.4/8.5, services MariaDB 10.11 + Redis 7, Pest |
+| `tests` | Matrice PHP 8.3/8.4/8.5, service MySQL 8.4, Pest |
 | `frontend` | Node 22, `npm ci`, `vue-tsc` + `npm run build` (le type-check TS sera ajouté au script build) |
 
 Évolutions : `composer audit`, tests de charge (phase 9), déploiement.
