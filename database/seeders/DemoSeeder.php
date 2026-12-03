@@ -4,8 +4,13 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\Core\Tenancy\TenantContext;
 use App\Core\Tenancy\TenantService;
 use App\Models\User;
+use App\Modules\CRM\Models\Client;
+use App\Modules\CRM\Models\Lead;
+use App\Modules\CRM\Models\Opportunity;
+use App\Modules\CRM\Models\Pipeline;
 use Illuminate\Database\Seeder;
 
 /**
@@ -35,7 +40,25 @@ class DemoSeeder extends Seeder
         $owner->forceFill(['email_verified_at' => now()])->save();
 
         if ($owner->tenants()->count() === 0) {
-            app(TenantService::class)->createTenant('Falta Agency', $owner);
+            $tenant = app(TenantService::class)->createTenant('Falta Agency', $owner);
+
+            app(TenantContext::class)->runFor($tenant, function () use ($owner): void {
+                $clients = Client::factory()->count(5)->create(['owner_id' => $owner->id]);
+                Lead::factory()->count(4)->create(['owner_id' => $owner->id]);
+
+                $pipeline = Pipeline::default();
+                if ($pipeline !== null) {
+                    $stages = $pipeline->stages()->get();
+                    foreach ($clients->take(3) as $i => $client) {
+                        Opportunity::factory()->create([
+                            'pipeline_id' => $pipeline->id,
+                            'stage_id' => $stages[$i % 5]->id,
+                            'client_id' => $client->id,
+                            'owner_id' => $owner->id,
+                        ]);
+                    }
+                }
+            });
         }
     }
 }

@@ -1,6 +1,11 @@
 <?php
 
+use App\Core\Tenancy\Models\Tenant;
+use App\Core\Tenancy\TenantContext;
+use App\Core\Tenancy\TenantService;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
 /*
@@ -50,4 +55,47 @@ expect()->extend('toBeOne', function () {
 function something()
 {
     // ..
+}
+
+/**
+ * Crée une agence complète (rôles + défauts CRM) avec son propriétaire,
+ * et s'authentifie comme lui. Retourne [$owner, $tenant].
+ *
+ * @return array{0: User, 1: Tenant}
+ */
+function actingAsTenantOwner(): array
+{
+    $owner = User::factory()->create();
+    $tenant = app(TenantService::class)
+        ->createTenant('Agence '.fake()->unique()->numberBetween(1, 999999), $owner);
+
+    // Pour les factories/modèles créés directement dans le test (hors
+    // requête HTTP, donc hors middleware tenant).
+    app(TenantContext::class)->set($tenant);
+    app(PermissionRegistrar::class)->setPermissionsTeamId($tenant->getKey());
+
+    test()->actingAs($owner);
+
+    return [$owner, $tenant];
+}
+
+/**
+ * Crée un membre du tenant avec un rôle donné (mode teams spatie).
+ */
+function tenantMemberWithRole(Tenant $tenant, string $role): User
+{
+    $user = User::factory()->create();
+    $tenant->users()->attach($user, ['is_owner' => false]);
+
+    $registrar = app(PermissionRegistrar::class);
+    $previous = $registrar->getPermissionsTeamId();
+    $registrar->setPermissionsTeamId($tenant->getKey());
+
+    try {
+        $user->assignRole($role);
+    } finally {
+        $registrar->setPermissionsTeamId($previous);
+    }
+
+    return $user;
 }

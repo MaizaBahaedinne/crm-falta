@@ -14,8 +14,8 @@ arch('le Core ne dépend jamais des modules métier')
     ->expect('App\Core')
     ->not->toUse('App\Modules');
 
-arch('le Core utilise le typage strict')
-    ->expect('App\Core')
+arch('le Core et les Modules utilisent le typage strict')
+    ->expect(['App\Core', 'App\Modules'])
     ->toUseStrictTypes();
 
 arch('pas de fonctions de debug dans le code applicatif')

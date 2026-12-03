@@ -29,7 +29,7 @@ Livrables : `PROJECT_AUDIT.md`, `ARCHITECTURE.md`, ce plan, `SPECIFICATIONS.md` 
 
 | Phase | Périmètre | Packages additionnels (compat. vérifiée avant require) |
 |---|---|---|
-| 2 — CRM & Sales | Clients, contacts, leads, opportunités, pipeline Kanban, historique | `maatwebsite/excel` (import/export), `spatie/laravel-query-builder` |
+| 2 — CRM & Sales ✅ **livrée le 2026-12-03** | Clients + contacts + export CSV + doublons, leads + conversion, opportunités, pipeline Kanban 8 étapes, historique activitylog — voir `docs/modules/CRM.md` | (import Excel différé) |
 | 3 — Event Management | Catalogue concepts, événements, workflow statuts, planning/calendrier, checklists, prestataires, ressources, équipes | `spatie/laravel-medialibrary` (photos/documents) |
 | 4 — Finance | Devis versionnés, factures, paiements partiels, dépenses, budgets, rentabilité, multi-devises TND/EUR/USD | `barryvdh/laravel-dompdf` (PDF) |
 | 5 — Marketing & communication | Email marketing multi-fournisseurs, WhatsApp Business Platform (webhooks signés, idempotence), réseaux sociaux (API officielles Meta), conversations | SDK Meta/WhatsApp selon disponibilité |

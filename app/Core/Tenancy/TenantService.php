@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Tenancy;
 
 use App\Core\Security\DefaultRoles;
+use App\Core\Tenancy\Events\TenantCreated;
 use App\Core\Tenancy\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +22,7 @@ class TenantService
 {
     public function createTenant(string $name, User $owner): Tenant
     {
-        return DB::transaction(function () use ($name, $owner): Tenant {
+        $tenant = DB::transaction(function () use ($name, $owner): Tenant {
             $tenant = Tenant::query()->create([
                 'name' => $name,
                 'slug' => $this->uniqueSlug($name),
@@ -44,6 +45,12 @@ class TenantService
 
             return $tenant;
         });
+
+        // Hors transaction : les modules métier créent leurs données par
+        // défaut (pipeline, sources de leads…) via leurs listeners.
+        TenantCreated::dispatch($tenant);
+
+        return $tenant;
     }
 
     /**

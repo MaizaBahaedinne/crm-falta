@@ -11,11 +11,3 @@ parameters:
         - routes/
 
     level: 7
-
-    ignoreErrors:
-        # Trait livré en phase 1 (socle), consommé par les modules métier à
-        # partir de la phase 2 ; comportement couvert par
-        # tests/Feature/Tenancy/TenantIsolationTest.php.
-        -
-            identifier: trait.unused
-            path: app/Core/Tenancy/Concerns/BelongsToTenant.php

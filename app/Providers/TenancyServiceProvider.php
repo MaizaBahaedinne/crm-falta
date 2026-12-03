@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Core\Security\Console\SyncTenantRolesCommand;
 use App\Core\Tenancy\Models\Tenant;
 use App\Core\Tenancy\Policies\TenantPolicy;
 use App\Core\Tenancy\TenantContext;
@@ -28,5 +29,9 @@ class TenancyServiceProvider extends ServiceProvider
         // Le Super Admin SaaS administre la PLATEFORME, pas le métier des
         // tenants : pas de Gate::before global (CDC §21 — pas d'accès métier
         // illimité et invisible aux données des clients).
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([SyncTenantRolesCommand::class]);
+        }
     }
 }

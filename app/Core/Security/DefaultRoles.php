@@ -16,6 +16,9 @@ final class DefaultRoles
     /** @var list<string> */
     public const PERMISSIONS = [
         'clients.view', 'clients.create', 'clients.update', 'clients.delete',
+        'leads.view', 'leads.create', 'leads.update', 'leads.delete', 'leads.convert',
+        'opportunities.view', 'opportunities.create', 'opportunities.update',
+        'opportunities.delete', 'opportunities.move',
         'events.view', 'events.create', 'events.update', 'events.delete',
         'events.confirm', 'events.cancel',
         'finance.view', 'quotes.create', 'quotes.approve',
@@ -34,16 +37,24 @@ final class DefaultRoles
     {
         $all = self::PERMISSIONS;
 
+        $crmSales = [
+            'clients.view', 'clients.create', 'clients.update',
+            'leads.view', 'leads.create', 'leads.update', 'leads.convert',
+            'opportunities.view', 'opportunities.create', 'opportunities.update',
+            'opportunities.move',
+        ];
+
         return [
             self::TENANT_OWNER => $all,
             'Directeur' => $all,
             "Administrateur d'agence" => array_values(array_diff($all, ['quotes.approve'])),
             'Commercial' => [
-                'clients.view', 'clients.create', 'clients.update',
+                ...$crmSales,
                 'events.view', 'quotes.create', 'finance.view', 'reports.view',
             ],
             'Chef de projet événementiel' => [
-                'clients.view', 'events.view', 'events.create', 'events.update',
+                'clients.view', 'opportunities.view',
+                'events.view', 'events.create', 'events.update',
                 'events.confirm', 'events.cancel', 'reports.view',
             ],
             'Responsable opérationnel' => [
@@ -54,7 +65,7 @@ final class DefaultRoles
                 'invoices.create', 'payments.record', 'reports.view', 'clients.view',
             ],
             'Responsable marketing' => [
-                'clients.view', 'marketing.manage', 'social.publish',
+                'clients.view', 'leads.view', 'marketing.manage', 'social.publish',
                 'whatsapp.send', 'reports.view',
             ],
             'Animateur' => ['events.view'],
