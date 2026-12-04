@@ -21,6 +21,10 @@ declare module '@inertiajs/core' {
             auth: Auth;
             sidebarOpen: boolean;
             pwa: { vapidPublicKey: string | null };
+            subscriptionNotice: {
+                type: 'warning' | 'error';
+                message: string;
+            } | null;
             [key: string]: unknown;
         };
     }

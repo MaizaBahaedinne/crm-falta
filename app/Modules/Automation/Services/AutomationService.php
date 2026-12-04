@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Automation\Services;
 
+use App\Core\SaaS\Enums\Feature;
+use App\Core\SaaS\Services\Entitlements;
 use App\Core\Tenancy\TenantContext;
 use App\Modules\Automation\Jobs\RunAutomationJob;
 use App\Modules\Automation\Models\AutomationRule;
@@ -29,6 +31,11 @@ class AutomationService
         // Jamais d'automatisation hors contexte tenant (seeders globaux,
         // commandes plateforme…).
         if (! app(TenantContext::class)->has()) {
+            return;
+        }
+
+        // Module non inclus dans le plan de l'agence (phase 8).
+        if (! app(Entitlements::class)->hasFeature(Feature::Automation)) {
             return;
         }
 

@@ -17,6 +17,9 @@ export type Auth = {
     canManageTeam: boolean;
     tenants: { id: number; name: string }[];
     currentTenantId: number | null;
+    /** Modules optionnels inclus dans le plan (finance, marketing, automation, ai). */
+    features: string[];
+    canManageBilling: boolean;
 };
 
 export type Passkey = {

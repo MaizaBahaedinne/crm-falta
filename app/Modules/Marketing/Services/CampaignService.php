@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Marketing\Services;
 
+use App\Core\SaaS\Enums\Quota;
+use App\Core\SaaS\Services\Entitlements;
 use App\Modules\Marketing\Enums\CampaignStatus;
 use App\Modules\Marketing\Jobs\SendCampaignJob;
 use App\Modules\Marketing\Models\Campaign;
@@ -36,6 +38,9 @@ class CampaignService
                     'status' => 'Aucun abonné actif : synchronisez d\'abord votre audience.',
                 ]);
             }
+
+            // Quota du plan (phase 8) : toute la campagne doit tenir.
+            app(Entitlements::class)->ensureAvailable(Quota::EmailsPerMonth, $subscribers->count());
 
             foreach ($subscribers as $subscriber) {
                 CampaignRecipient::query()->firstOrCreate(

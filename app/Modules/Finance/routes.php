@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Route;
  * Volontairement AUCUNE route de suppression pour devis envoyés,
  * factures et paiements (CDC §17 : données financières conservées).
  */
-Route::middleware(['web', 'auth', 'verified', 'tenant'])
+Route::middleware(['web', 'auth', 'verified', 'tenant', 'feature:finance'])
     ->prefix('finance')
     ->name('finance.')
     ->group(function (): void {

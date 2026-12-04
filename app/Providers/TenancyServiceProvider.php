@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Core\SaaS\Console\RunSaasBillingCommand;
+use App\Core\SaaS\Services\Entitlements;
 use App\Core\Security\Console\SyncTenantRolesCommand;
 use App\Core\Tenancy\Models\Tenant;
 use App\Core\Tenancy\Policies\TenantPolicy;
@@ -17,6 +19,9 @@ class TenancyServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(TenantContext::class);
+        // Registre des compteurs de quotas (alimenté par les modules) ;
+        // le cache d'abonnement est vidé à chaque requête (IdentifyTenant).
+        $this->app->singleton(Entitlements::class);
     }
 
     public function boot(): void
@@ -31,7 +36,7 @@ class TenancyServiceProvider extends ServiceProvider
         // illimité et invisible aux données des clients).
 
         if ($this->app->runningInConsole()) {
-            $this->commands([SyncTenantRolesCommand::class]);
+            $this->commands([SyncTenantRolesCommand::class, RunSaasBillingCommand::class]);
         }
     }
 }

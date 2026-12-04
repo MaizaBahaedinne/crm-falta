@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Security\Http\Controllers;
 
+use App\Core\SaaS\Enums\Quota;
+use App\Core\SaaS\Services\Entitlements;
 use App\Core\Security\DefaultRoles;
 use App\Core\Tenancy\TenantContext;
 use App\Models\User;
@@ -56,6 +58,9 @@ class TeamController
         ]);
 
         $tenant = app(TenantContext::class)->tenant();
+
+        // Quota « utilisateurs » du plan (phase 8), avant toute création de compte.
+        app(Entitlements::class)->ensureAvailable(Quota::Users, 1, $tenant);
 
         $member = User::query()->where('email', $validated['email'])->first();
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\AI\Http\Controllers;
 
+use App\Core\SaaS\Enums\Quota;
+use App\Core\SaaS\Services\Entitlements;
 use App\Modules\AI\Contracts\AIProvider;
 use App\Modules\AI\Models\AiInteraction;
 use App\Modules\AI\Services\EventProposalService;
@@ -31,7 +33,7 @@ class EventProposalController
                     'date' => $i->created_at?->format('d/m/Y H:i'),
                 ]),
             'configured' => app(AIProvider::class)->isConfigured(),
-            'dailyLimit' => EventProposalService::DAILY_LIMIT,
+            'dailyLimit' => app(Entitlements::class)->limit(Quota::AiRequestsPerDay),
         ]);
     }
 

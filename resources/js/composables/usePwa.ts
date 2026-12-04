@@ -124,7 +124,7 @@ async function syncNow(): Promise<void> {
 function onPage(page: Page): void {
     const auth = page.props.auth as
         | {
-              user: { id: number } | null;
+              user: { id: number; email_verified_at?: string | null } | null;
               currentTenantId: number | null;
               hasTenant: boolean;
           }
@@ -149,7 +149,9 @@ function onPage(page: Page): void {
     }
 
     currentUserId = userId;
-    currentHasTenant = auth?.hasTenant ?? false;
+    // Compte non vérifié : les routes métier répondraient 403.
+    currentHasTenant =
+        (auth?.hasTenant ?? false) && auth?.user?.email_verified_at != null;
     currentTenantId = auth?.currentTenantId ?? null;
 
     if (userId === null) {

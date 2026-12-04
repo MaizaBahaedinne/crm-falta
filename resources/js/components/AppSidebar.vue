@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
 import {
+    BadgeCheck,
     Boxes,
     Building2,
+    CreditCard,
     CalendarDays,
     FileText,
     Handshake,
     KanbanSquare,
+    Landmark,
     LayoutGrid,
     Mail,
     MailPlus,
@@ -43,6 +46,11 @@ const mainNavItems = computed<NavItem[]>(() => {
 
     // Les pages métier nécessitent une agence active.
     if (page.props.auth.hasTenant) {
+        // Modules optionnels : affichés seulement s'ils sont inclus dans le
+        // plan de l'agence (phase 8 — le serveur bloque aussi les routes).
+        const has = (feature: string) =>
+            (page.props.auth.features ?? []).includes(feature);
+
         items.push(
             { title: 'Tableau de bord', href: dashboard(), icon: LayoutGrid },
             { title: 'Clients', href: '/crm/clients', icon: Building2 },
@@ -52,23 +60,76 @@ const mainNavItems = computed<NavItem[]>(() => {
             { title: 'Catalogue', href: '/concepts', icon: Sparkles },
             { title: 'Prestataires', href: '/vendors', icon: Handshake },
             { title: 'Ressources', href: '/resources', icon: Boxes },
-            { title: 'Devis', href: '/finance/quotes', icon: FileText },
-            { title: 'Factures', href: '/finance/invoices', icon: Receipt },
-            { title: 'Dépenses', href: '/finance/expenses', icon: Wallet },
-            { title: 'Campagnes', href: '/marketing/campaigns', icon: Mail },
-            { title: 'Modèles email', href: '/marketing/templates', icon: MailPlus },
-            { title: 'Audience', href: '/marketing/subscribers', icon: UsersRound },
-            { title: 'Automatisations', href: '/automation', icon: Workflow },
-            { title: 'Assistant IA', href: '/ai/proposal', icon: Wand2 },
         );
+
+        if (has('finance')) {
+            items.push(
+                { title: 'Devis', href: '/finance/quotes', icon: FileText },
+                { title: 'Factures', href: '/finance/invoices', icon: Receipt },
+                { title: 'Dépenses', href: '/finance/expenses', icon: Wallet },
+            );
+        }
+
+        if (has('marketing')) {
+            items.push(
+                {
+                    title: 'Campagnes',
+                    href: '/marketing/campaigns',
+                    icon: Mail,
+                },
+                {
+                    title: 'Modèles email',
+                    href: '/marketing/templates',
+                    icon: MailPlus,
+                },
+                {
+                    title: 'Audience',
+                    href: '/marketing/subscribers',
+                    icon: UsersRound,
+                },
+            );
+        }
+
+        if (has('automation')) {
+            items.push({
+                title: 'Automatisations',
+                href: '/automation',
+                icon: Workflow,
+            });
+        }
+
+        if (has('ai')) {
+            items.push({
+                title: 'Assistant IA',
+                href: '/ai/proposal',
+                icon: Wand2,
+            });
+        }
 
         if (page.props.auth.canManageTeam) {
             items.push({ title: 'Équipe', href: '/team', icon: Users });
         }
+
+        if (page.props.auth.canManageBilling) {
+            items.push({
+                title: 'Abonnement',
+                href: '/subscription',
+                icon: BadgeCheck,
+            });
+        }
     }
 
     if (page.props.auth.isSuperAdmin) {
-        items.push({ title: 'Plateforme SaaS', href: '/saas', icon: ShieldCheck });
+        items.push(
+            { title: 'Plateforme SaaS', href: '/saas', icon: ShieldCheck },
+            { title: 'Agences', href: '/saas/tenants', icon: Landmark },
+            { title: 'Plans', href: '/saas/plans', icon: BadgeCheck },
+            {
+                title: 'Factures SaaS',
+                href: '/saas/invoices',
+                icon: CreditCard,
+            },
+        );
     }
 
     return items;
@@ -88,7 +149,13 @@ function switchTenant(e: Event) {
             <SidebarMenu>
                 <SidebarMenuItem>
                     <SidebarMenuButton size="lg" as-child>
-                        <Link :href="page.props.auth.hasTenant ? dashboard() : '/saas'">
+                        <Link
+                            :href="
+                                page.props.auth.hasTenant
+                                    ? dashboard()
+                                    : '/saas'
+                            "
+                        >
                             <AppLogo />
                         </Link>
                     </SidebarMenuButton>
@@ -101,7 +168,11 @@ function switchTenant(e: Event) {
                 class="mx-2 mb-1 rounded-md border border-sidebar-border bg-background px-2 py-1.5 text-xs group-data-[collapsible=icon]:hidden"
                 @change="switchTenant"
             >
-                <option v-for="t in page.props.auth.tenants" :key="t.id" :value="t.id">
+                <option
+                    v-for="t in page.props.auth.tenants"
+                    :key="t.id"
+                    :value="t.id"
+                >
                     {{ t.name }}
                 </option>
             </select>

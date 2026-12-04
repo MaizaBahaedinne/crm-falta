@@ -27,12 +27,13 @@ class DashboardTest extends TestCase
         $response->assertOk();
     }
 
-    public function test_authenticated_users_without_a_tenant_cannot_visit_the_dashboard()
+    public function test_authenticated_users_without_a_tenant_are_sent_to_onboarding()
     {
         $user = User::factory()->create();
         $this->actingAs($user);
 
+        // Phase 8 : un compte sans agence est guidé vers sa création.
         $response = $this->get(route('dashboard'));
-        $response->assertForbidden();
+        $response->assertRedirect(route('onboarding.create'));
     }
 }

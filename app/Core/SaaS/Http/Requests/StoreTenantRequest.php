@@ -22,6 +22,8 @@ class StoreTenantRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'owner_name' => ['required', 'string', 'max:255'],
             'owner_email' => ['required', 'email', 'max:255'],
+            'plan_id' => ['nullable', 'integer', 'exists:plans,id'],
+            'trial_days' => ['nullable', 'integer', 'min:0', 'max:365'],
         ];
     }
 }

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Events\Http\Controllers;
 
+use App\Core\SaaS\Enums\Feature;
+use App\Core\SaaS\Enums\Quota;
+use App\Core\SaaS\Services\Entitlements;
 use App\Core\Shared\Contracts\EventProfitabilityProvider;
 use App\Core\Tenancy\TenantContext;
 use App\Modules\CRM\Models\Client;
@@ -128,6 +131,7 @@ class EventsController
             'availableResources' => \App\Modules\Events\Models\Resource::query()
                 ->where('is_active', true)->orderBy('name')->get(['id', 'name', 'category']),
             'profitability' => $request->user()->can('finance.view')
+                && app(Entitlements::class)->hasFeature(Feature::Finance)
                 ? app(EventProfitabilityProvider::class)->forEvent($event)
                 : null,
             'can' => [
@@ -141,6 +145,8 @@ class EventsController
 
     public function store(StoreEventRequest $request, EventReferenceGenerator $references): RedirectResponse
     {
+        app(Entitlements::class)->ensureAvailable(Quota::EventsPerMonth);
+
         $event = $references->createWithReference($request->validated());
 
         return redirect()->route('events.show', $event)->with('success', 'Événement créé.');

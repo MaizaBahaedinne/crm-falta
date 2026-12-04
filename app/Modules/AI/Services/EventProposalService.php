@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\AI\Services;
 
+use App\Core\SaaS\Enums\Quota;
+use App\Core\SaaS\Services\Entitlements;
 use App\Modules\AI\Contracts\AIProvider;
 use App\Modules\AI\Models\AiInteraction;
 use App\Modules\Events\Models\EventConcept;
@@ -16,9 +18,10 @@ use Illuminate\Validation\ValidationException;
  */
 class EventProposalService
 {
-    public const DAILY_LIMIT = 20;
-
-    public function __construct(private readonly AIProvider $provider) {}
+    public function __construct(
+        private readonly AIProvider $provider,
+        private readonly Entitlements $entitlements,
+    ) {}
 
     /**
      * @param  array{event_type: string, participants: int, city: string, budget?: string|null, date?: string|null, notes?: string|null}  $input
@@ -31,13 +34,12 @@ class EventProposalService
             ]);
         }
 
-        $today = AiInteraction::query()
-            ->whereDate('created_at', now()->toDateString())
-            ->count();
+        // Quota du plan (phase 8) ; agences sans abonnement : limite par défaut.
+        $limit = $this->entitlements->limit(Quota::AiRequestsPerDay);
 
-        if ($today >= self::DAILY_LIMIT) {
+        if ($limit !== null && $this->entitlements->usage(Quota::AiRequestsPerDay) >= $limit) {
             throw ValidationException::withMessages([
-                'ai' => 'Limite quotidienne d\'utilisation de l\'IA atteinte ('.self::DAILY_LIMIT.' requêtes).',
+                'ai' => 'Limite quotidienne d\'utilisation de l\'IA atteinte ('.$limit.' requêtes). Passez à un plan supérieur pour en obtenir davantage.',
             ]);
         }
 

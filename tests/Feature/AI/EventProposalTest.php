@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Core\Tenancy\TenantResolver;
 use App\Modules\AI\Contracts\AIProvider;
 use App\Modules\AI\Models\AiInteraction;
-use App\Modules\AI\Services\EventProposalService;
 
 /**
  * Fournisseur factice : jamais d'appel réseau en test (CDC §25 — ne pas
@@ -74,7 +73,7 @@ it('refuse clairement quand l\'IA n\'est pas configurée', function () {
 it('applique la limite quotidienne par tenant', function () {
     actingAsTenantOwner();
 
-    for ($i = 0; $i < EventProposalService::DAILY_LIMIT; $i++) {
+    for ($i = 0; $i < config('saas.default_ai_requests_per_day'); $i++) {
         AiInteraction::query()->create(['feature' => 'event_proposal', 'prompt' => 'x', 'status' => 'success']);
     }
 

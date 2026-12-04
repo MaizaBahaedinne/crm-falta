@@ -24,7 +24,9 @@ class PlanFactory extends Factory
             'slug' => Str::slug($name),
             'price' => (string) fake()->randomElement(['0.000', '99.000', '299.000']),
             'currency' => 'TND',
-            'limits' => ['users' => 10, 'events_per_month' => 20],
+            'limits' => ['users' => 10, 'events_per_month' => 20, 'ai_requests_per_day' => 10, 'emails_per_month' => 1000],
+            'features' => ['finance', 'marketing', 'automation', 'ai'],
+            'trial_days' => 0,
             'is_active' => true,
         ];
     }

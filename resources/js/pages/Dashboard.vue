@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import {
     Building2,
     CalendarDays,
+    CircleCheck,
     CircleDollarSign,
+    Circle,
     UserPlus,
 } from '@lucide/vue';
 import { Badge } from '@/components/ui/badge';
@@ -48,7 +50,13 @@ const props = defineProps<{
     upcomingEvents: EventRow[];
     myTasks: TaskRow[];
     pipeline: { name: string; count: number }[] | null;
+    /** Liste « Bien démarrer » (phase 8), null quand terminée ou masquée. */
+    onboarding: { key: string; label: string; href: string; done: boolean }[] | null;
 }>();
+
+function dismissOnboarding() {
+    router.post('/onboarding/dismiss', {}, { preserveScroll: true });
+}
 
 function money(v: string): string {
     return Number(v).toLocaleString('fr-TN', { maximumFractionDigits: 0 }) + ' TND';
@@ -61,6 +69,42 @@ const maxPipeline = Math.max(1, ...(props.pipeline ?? []).map((s) => s.count));
     <Head title="Tableau de bord" />
 
     <div class="flex h-full flex-1 flex-col gap-4 p-4">
+        <!-- Bien démarrer (agences récentes) -->
+        <section
+            v-if="onboarding"
+            class="rounded-xl border border-sidebar-border/70 p-5 dark:border-sidebar-border"
+        >
+            <div class="mb-3 flex items-start justify-between gap-4">
+                <div>
+                    <h2 class="font-semibold">Bien démarrer</h2>
+                    <p class="text-sm text-muted-foreground">
+                        {{ onboarding.filter((s) => s.done).length }}/{{ onboarding.length }}
+                        étapes pour mettre votre agence en route.
+                    </p>
+                </div>
+                <button
+                    type="button"
+                    class="text-xs text-muted-foreground underline-offset-4 hover:underline"
+                    @click="dismissOnboarding"
+                >
+                    Masquer
+                </button>
+            </div>
+            <ul class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                <li v-for="step in onboarding" :key="step.key">
+                    <Link
+                        :href="step.href"
+                        class="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted"
+                        :class="{ 'text-muted-foreground line-through': step.done }"
+                    >
+                        <CircleCheck v-if="step.done" class="size-4 shrink-0 text-emerald-600" />
+                        <Circle v-else class="size-4 shrink-0 text-muted-foreground" />
+                        {{ step.label }}
+                    </Link>
+                </li>
+            </ul>
+        </section>
+
         <!-- Indicateurs -->
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <div v-if="stats.clients !== undefined" class="rounded-xl border border-sidebar-border/70 p-5 dark:border-sidebar-border">

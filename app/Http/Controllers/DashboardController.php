@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Core\SaaS\Enums\Feature;
+use App\Core\SaaS\Services\Entitlements;
+use App\Core\Tenancy\TenantContext;
 use App\Modules\Automation\Models\Task;
 use App\Modules\CRM\Models\Client;
 use App\Modules\CRM\Models\Lead;
@@ -13,6 +16,7 @@ use App\Modules\Events\Enums\EventStatus;
 use App\Modules\Events\Models\Event;
 use App\Modules\Finance\Enums\InvoiceStatus;
 use App\Modules\Finance\Models\Invoice;
+use App\Modules\Finance\Models\Quote;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -46,7 +50,7 @@ class DashboardController
                 ->count();
         }
 
-        if ($user->can('finance.view')) {
+        if ($user->can('finance.view') && app(Entitlements::class)->hasFeature(Feature::Finance)) {
             $invoiced = '0.000';
             Invoice::query()
                 ->whereNotIn('status', [InvoiceStatus::Draft, InvoiceStatus::Cancelled])
@@ -112,6 +116,39 @@ class DashboardController
             'upcomingEvents' => $upcomingEvents,
             'myTasks' => $myTasks,
             'pipeline' => $pipeline,
+            'onboarding' => $this->onboarding($request),
         ]);
+    }
+
+    /**
+     * Liste « Bien démarrer » (phase 8) pour les gestionnaires d'une agence
+     * récente : disparaît quand tout est fait ou sur demande.
+     *
+     * @return list<array{key: string, label: string, href: string, done: bool}>|null
+     */
+    private function onboarding(Request $request): ?array
+    {
+        $tenant = app(TenantContext::class)->tenant();
+
+        if (! $request->user()->can('settings.manage') || isset(($tenant->settings ?? [])['onboarding_dismissed_at'])) {
+            return null;
+        }
+
+        $steps = [
+            ['key' => 'team', 'label' => 'Inviter un collaborateur', 'href' => '/team', 'done' => $tenant->users()->count() > 1],
+            ['key' => 'client', 'label' => 'Créer votre premier client', 'href' => '/crm/clients', 'done' => Client::query()->exists()],
+            ['key' => 'event', 'label' => 'Créer votre premier événement', 'href' => '/events', 'done' => Event::query()->withTrashed()->exists()],
+        ];
+
+        if (app(Entitlements::class)->hasFeature(Feature::Finance)) {
+            $steps[] = ['key' => 'quote', 'label' => 'Émettre votre premier devis', 'href' => '/finance/quotes', 'done' => Quote::query()->exists()];
+        }
+
+        $steps[] = ['key' => 'app', 'label' => 'Installer l\'application sur votre téléphone', 'href' => '/settings/application', 'done' => false];
+
+        // Tout est fait (hors installation, non détectable côté serveur).
+        $remaining = array_filter($steps, fn (array $step): bool => ! $step['done'] && $step['key'] !== 'app');
+
+        return $remaining === [] ? null : $steps;
     }
 }

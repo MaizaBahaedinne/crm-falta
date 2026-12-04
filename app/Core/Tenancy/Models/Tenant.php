@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Core\Tenancy\Models;
 
+use App\Core\SaaS\Enums\SubscriptionStatus;
 use App\Core\SaaS\Models\Plan;
+use App\Core\SaaS\Models\SaasInvoice;
 use App\Core\SaaS\Models\TenantSubscription;
 use App\Models\User;
 use Database\Factories\TenantFactory;
@@ -69,13 +71,26 @@ class Tenant extends Model
         return $this->hasMany(TenantSubscription::class);
     }
 
+    /**
+     * Abonnement en vigueur (essai, actif, en retard ou résilié jusqu'à la
+     * fin de sa période). null = agence historique sans abonnement :
+     * accès complet, sans quota (voir docs/modules/SAAS.md).
+     */
     public function currentSubscription(): ?TenantSubscription
     {
         return $this->subscriptions()
-            ->where('status', TenantSubscription::STATUS_ACTIVE)
-            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+            ->whereIn('status', SubscriptionStatus::currentValues())
             ->latest('starts_at')
+            ->latest('id')
             ->first();
+    }
+
+    /**
+     * @return HasMany<SaasInvoice, $this>
+     */
+    public function saasInvoices(): HasMany
+    {
+        return $this->hasMany(SaasInvoice::class);
     }
 
     public function currentPlan(): ?Plan

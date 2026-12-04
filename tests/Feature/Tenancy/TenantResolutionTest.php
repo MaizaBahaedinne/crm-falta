@@ -6,12 +6,26 @@ use App\Core\Tenancy\Models\Tenant;
 use App\Core\Tenancy\TenantResolver;
 use App\Models\User;
 
-it('refuse l\'accès métier à un utilisateur sans agence', function () {
+it('refuse l\'accès métier à un utilisateur sans agence (redirigé vers l\'onboarding)', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)
         ->get('/dashboard')
+        ->assertRedirect('/onboarding');
+
+    // Requête API : refus explicite, jamais de redirection.
+    $this->actingAs($user)
+        ->getJson('/pwa/offline-data')
         ->assertForbidden();
+});
+
+it('refuse l\'accès aux membres d\'agences toutes suspendues, sans proposer d\'en créer une', function () {
+    $tenant = Tenant::factory()->create(['status' => Tenant::STATUS_SUSPENDED]);
+    $user = User::factory()->create();
+    $tenant->users()->attach($user, ['is_owner' => true]);
+
+    $this->actingAs($user)->get('/dashboard')->assertForbidden();
+    $this->actingAs($user)->get('/onboarding')->assertRedirect('/dashboard');
 });
 
 it('résout le tenant depuis l\'appartenance de l\'utilisateur', function () {

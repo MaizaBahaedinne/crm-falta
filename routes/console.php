@@ -2,6 +2,7 @@
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
@@ -24,3 +25,11 @@ Schedule::command('queue:work database --stop-when-empty --max-time=50')
 
 // Déclencheurs planifiés du moteur d'automatisation (J-7, retards, reprises)
 Schedule::command('automation:scan')->dailyAt('07:00');
+
+// Abonnements SaaS : fins d'essai, renouvellements + factures, retards
+Schedule::command('saas:billing')->dailyAt('06:00')->withoutOverlapping();
+
+// Supervision : preuve de vie du planificateur (tableau de bord SaaS)
+Schedule::call(fn () => Cache::forever('saas:scheduler_heartbeat', now()->toIso8601String()))
+    ->name('saas-heartbeat')
+    ->everyMinute();

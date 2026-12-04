@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Modules\AI\Http\Controllers\EventProposalController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['web', 'auth', 'verified', 'tenant'])
+Route::middleware(['web', 'auth', 'verified', 'tenant', 'feature:ai'])
     ->prefix('ai')
     ->name('ai.')
     ->group(function (): void {

@@ -16,7 +16,7 @@ Route::middleware('web')
     ->get('unsubscribe/{subscriber}/{token}', UnsubscribeController::class)
     ->name('marketing.unsubscribe');
 
-Route::middleware(['web', 'auth', 'verified', 'tenant'])
+Route::middleware(['web', 'auth', 'verified', 'tenant', 'feature:marketing'])
     ->prefix('marketing')
     ->name('marketing.')
     ->group(function (): void {

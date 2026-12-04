@@ -20,7 +20,7 @@ interface HistoryItem {
 const props = defineProps<{
     history: HistoryItem[];
     configured: boolean;
-    dailyLimit: number;
+    dailyLimit: number | null;
 }>();
 
 const form = useForm({
@@ -56,7 +56,7 @@ async function copyResponse(text: string) {
             <h1 class="text-xl font-semibold">Assistant de proposition événementielle</h1>
             <p class="text-sm text-muted-foreground">
                 Génère concepts, ressources, planning et budget indicatifs à partir de votre catalogue.
-                L'IA propose, elle ne valide rien ({{ dailyLimit }} requêtes/jour max).
+                L'IA propose, elle ne valide rien<template v-if="dailyLimit !== null"> ({{ dailyLimit }} requêtes/jour max)</template>.
             </p>
         </div>
 
