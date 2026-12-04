@@ -17,6 +17,8 @@ import {
     Users,
     UsersRound,
     Wallet,
+    Wand2,
+    Workflow,
 } from '@lucide/vue';
 import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
@@ -56,6 +58,8 @@ const mainNavItems = computed<NavItem[]>(() => {
             { title: 'Campagnes', href: '/marketing/campaigns', icon: Mail },
             { title: 'Modèles email', href: '/marketing/templates', icon: MailPlus },
             { title: 'Audience', href: '/marketing/subscribers', icon: UsersRound },
+            { title: 'Automatisations', href: '/automation', icon: Workflow },
+            { title: 'Assistant IA', href: '/ai/proposal', icon: Wand2 },
         );
 
         if (page.props.auth.canManageTeam) {

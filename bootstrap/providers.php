@@ -1,5 +1,7 @@
 <?php
 
+use App\Modules\AI\AIServiceProvider;
+use App\Modules\Automation\AutomationServiceProvider;
 use App\Modules\CRM\CrmServiceProvider;
 use App\Modules\Events\EventsServiceProvider;
 use App\Modules\Finance\FinanceServiceProvider;
@@ -18,4 +20,6 @@ return [
     VendorsServiceProvider::class,
     FinanceServiceProvider::class,
     MarketingServiceProvider::class,
+    AutomationServiceProvider::class,
+    AIServiceProvider::class,
 ];

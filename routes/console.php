@@ -21,3 +21,6 @@ Schedule::command('campaigns:dispatch-due')->everyMinute()->withoutOverlapping()
 Schedule::command('queue:work database --stop-when-empty --max-time=50')
     ->everyMinute()
     ->withoutOverlapping();
+
+// Déclencheurs planifiés du moteur d'automatisation (J-7, retards, reprises)
+Schedule::command('automation:scan')->dailyAt('07:00');
