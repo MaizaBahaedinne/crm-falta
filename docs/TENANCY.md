@@ -34,4 +34,6 @@
 ## Pièges connus
 
 - Le scope global ne s'applique **que si un contexte existe** : en console/sans contexte, les requêtes sont non filtrées — réservé aux opérations plateforme ; utiliser `TenantContext::runFor()` pour tout traitement métier.
+- **Ordre des middlewares (corrigé le 2026-12-04)** : `IdentifyTenant` est placé avant `SubstituteBindings` dans la liste de priorité (`bootstrap/app.php`). Sans cela, un modèle d'URL (`/crm/clients/{client}`) était résolu **avant** que le contexte n'existe, donc sans scope : un utilisateur pouvait ouvrir l'id d'une autre agence. Test de régression : `tests/Feature/Tenancy/RouteBindingIsolationTest.php`.
+- **Tests** : `Tests\TestCase::call()` vide le `TenantContext` avant chaque requête HTTP (comme en production) et restaure ensuite le contexte de préparation. Un test d'isolation ne peut donc plus passer grâce à un contexte resté en mémoire.
 - Après un changement de tenant dans un même process (tests, workers), penser à `PermissionRegistrar::setPermissionsTeamId()` (fait automatiquement par le middleware et `TenantAwareJob`).

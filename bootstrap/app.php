@@ -11,6 +11,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 use Inertia\Inertia;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -34,6 +35,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant' => IdentifyTenant::class,
             'feature' => EnsureFeature::class,
         ]);
+
+        // L'agence doit être identifiée AVANT la résolution des modèles de
+        // l'URL ({client}, {event}…) : sinon le scope tenant ne s'applique
+        // pas encore et un id d'une autre agence serait résolu.
+        $middleware->prependToPriorityList(SubstituteBindings::class, IdentifyTenant::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
