@@ -7,6 +7,7 @@ namespace Database\Seeders;
 use App\Core\SaaS\Models\Plan;
 use App\Core\Security\DefaultRoles;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -32,6 +33,18 @@ class SystemSeeder extends Seeder
             Plan::query()->updateOrCreate(
                 ['slug' => $plan['slug']],
                 [...$plan, 'currency' => 'TND', 'is_active' => true],
+            );
+        }
+
+        // Devises de la plateforme (CDC §9.3) — table globale
+        foreach ([
+            ['code' => 'TND', 'name' => 'Dinar tunisien', 'decimals' => 3],
+            ['code' => 'EUR', 'name' => 'Euro', 'decimals' => 2],
+            ['code' => 'USD', 'name' => 'Dollar américain', 'decimals' => 2],
+        ] as $currency) {
+            DB::table('currencies')->updateOrInsert(
+                ['code' => $currency['code']],
+                [...$currency, 'created_at' => now(), 'updated_at' => now()],
             );
         }
     }

@@ -2,6 +2,7 @@
 
 use App\Modules\CRM\CrmServiceProvider;
 use App\Modules\Events\EventsServiceProvider;
+use App\Modules\Finance\FinanceServiceProvider;
 use App\Modules\Vendors\VendorsServiceProvider;
 use App\Providers\AppServiceProvider;
 use App\Providers\FortifyServiceProvider;
@@ -14,4 +15,5 @@ return [
     CrmServiceProvider::class,
     EventsServiceProvider::class,
     VendorsServiceProvider::class,
+    FinanceServiceProvider::class,
 ];

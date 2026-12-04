@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Events\Http\Controllers;
 
+use App\Core\Shared\Contracts\EventProfitabilityProvider;
 use App\Core\Tenancy\TenantContext;
 use App\Modules\CRM\Models\Client;
 use App\Modules\Events\Enums\EventStatus;
@@ -126,6 +127,9 @@ class EventsController
                 ->where('is_active', true)->orderBy('name')->get(['id', 'name', 'type']),
             'availableResources' => \App\Modules\Events\Models\Resource::query()
                 ->where('is_active', true)->orderBy('name')->get(['id', 'name', 'category']),
+            'profitability' => $request->user()->can('finance.view')
+                ? app(EventProfitabilityProvider::class)->forEvent($event)
+                : null,
             'can' => [
                 'update' => $request->user()->can('update', $event),
                 'delete' => $request->user()->can('delete', $event),

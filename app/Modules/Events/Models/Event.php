@@ -40,8 +40,8 @@ use Spatie\Activitylog\Traits\LogsActivity;
  * @property string|null $venue
  * @property int|null $expected_participants
  * @property int|null $actual_participants
- * @property string|null $estimated_budget
- * @property string|null $actual_budget
+ * @property numeric-string|null $estimated_budget
+ * @property numeric-string|null $actual_budget
  * @property int|null $manager_id
  * @property EventStatus $status
  * @property string|null $notes

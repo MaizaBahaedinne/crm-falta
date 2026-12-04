@@ -4,13 +4,16 @@ import {
     Boxes,
     Building2,
     CalendarDays,
+    FileText,
     Handshake,
     KanbanSquare,
     LayoutGrid,
+    Receipt,
     ShieldCheck,
     Sparkles,
     UserPlus,
     Users,
+    Wallet,
 } from '@lucide/vue';
 import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
@@ -44,6 +47,9 @@ const mainNavItems = computed<NavItem[]>(() => {
             { title: 'Catalogue', href: '/concepts', icon: Sparkles },
             { title: 'Prestataires', href: '/vendors', icon: Handshake },
             { title: 'Ressources', href: '/resources', icon: Boxes },
+            { title: 'Devis', href: '/finance/quotes', icon: FileText },
+            { title: 'Factures', href: '/finance/invoices', icon: Receipt },
+            { title: 'Dépenses', href: '/finance/expenses', icon: Wallet },
         );
 
         if (page.props.auth.canManageTeam) {

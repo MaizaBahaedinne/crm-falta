@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $event_id
  * @property int $vendor_id
  * @property string|null $service
- * @property string|null $cost
+ * @property numeric-string|null $cost
  * @property int|null $rating
  * @property string|null $notes
  */

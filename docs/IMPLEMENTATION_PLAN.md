@@ -31,7 +31,7 @@ Livrables : `PROJECT_AUDIT.md`, `ARCHITECTURE.md`, ce plan, `SPECIFICATIONS.md` 
 |---|---|---|
 | 2 — CRM & Sales ✅ **livrée le 2026-12-03** | Clients + contacts + export CSV + doublons, leads + conversion, opportunités, pipeline Kanban 8 étapes, historique activitylog — voir `docs/modules/CRM.md` | (import Excel différé) |
 | 3 — Event Management ✅ **itération 3a livrée le 2026-12-03** | Catalogue concepts (préchargé CDC), événements + référence auto, workflow statuts contrôlé, planning liste/calendrier, checklists, équipes — voir `docs/modules/EVENTS.md`. **Reste (3b)** : prestataires, ressources + conflits de réservation, médias | `spatie/laravel-medialibrary` (3b) |
-| 4 — Finance | Devis versionnés, factures, paiements partiels, dépenses, budgets, rentabilité, multi-devises TND/EUR/USD | `barryvdh/laravel-dompdf` (PDF) |
+| 4 — Finance ✅ **livrée le 2026-12-04** | Devis versionnés + snapshot figé + PDF, factures à préfixe configurable, paiements partiels/soldes, avoirs, dépenses engagées/payées, rentabilité par événement, multi-devises TND/EUR/USD avec taux historisés — voir `docs/modules/FINANCE.md` | `barryvdh/laravel-dompdf` ✅ |
 | 5 — Marketing & communication | Email marketing multi-fournisseurs, WhatsApp Business Platform (webhooks signés, idempotence), réseaux sociaux (API officielles Meta), conversations | SDK Meta/WhatsApp selon disponibilité |
 | 6 — Automatisation & IA | Workflow engine (triggers/conditions/actions/retries/anti-boucle), interface `AIProvider` multi-fournisseurs, assistant événementiel | SDK Anthropic (`claude-sonnet-5-5` par défaut, configurable) |
 | 7 — PWA | Manifest, service worker Workbox, push, offline autorisé + sync différée | `vite-plugin-pwa` |

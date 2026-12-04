@@ -90,8 +90,23 @@ const props = defineProps<{
     concepts: { id: number; name: string }[];
     availableVendors: { id: number; name: string; type: string }[];
     availableResources: { id: number; name: string; category: string | null }[];
+    profitability: {
+        invoiced_ht: string;
+        collected: string;
+        expenses_committed: string;
+        expenses_paid: string;
+        vendor_costs: string;
+        direct_costs: string;
+        estimated_margin: string | null;
+        gross_margin: string;
+        margin_rate: string | null;
+    } | null;
     can: { update: boolean; delete: boolean; confirm: boolean; cancel: boolean };
 }>();
+
+function money(v: string): string {
+    return Number(v).toLocaleString('fr-TN', { minimumFractionDigits: 3 }) + ' TND';
+}
 
 const editing = ref(false);
 
@@ -474,6 +489,32 @@ function reserveResource() {
                 </p>
             </section>
         </div>
+
+        <!-- Rentabilité (CDC §9.4) -->
+        <section
+            v-if="profitability"
+            class="rounded-xl border border-sidebar-border/70 p-4 dark:border-sidebar-border"
+        >
+            <h2 class="mb-3 font-semibold">Rentabilité</h2>
+            <div class="grid grid-cols-2 gap-x-6 gap-y-2 text-sm md:grid-cols-4">
+                <div><p class="text-muted-foreground">CA facturé HT</p><p class="font-medium">{{ money(profitability.invoiced_ht) }}</p></div>
+                <div><p class="text-muted-foreground">Encaissé</p><p class="font-medium">{{ money(profitability.collected) }}</p></div>
+                <div><p class="text-muted-foreground">Dépenses engagées</p><p class="font-medium">{{ money(profitability.expenses_committed) }}</p></div>
+                <div><p class="text-muted-foreground">Dépenses payées</p><p class="font-medium">{{ money(profitability.expenses_paid) }}</p></div>
+                <div><p class="text-muted-foreground">Coûts prestataires</p><p class="font-medium">{{ money(profitability.vendor_costs) }}</p></div>
+                <div><p class="text-muted-foreground">Coûts directs</p><p class="font-medium">{{ money(profitability.direct_costs) }}</p></div>
+                <div>
+                    <p class="text-muted-foreground">Marge brute</p>
+                    <p class="font-semibold" :class="Number(profitability.gross_margin) >= 0 ? 'text-green-600 dark:text-green-400' : 'text-destructive'">
+                        {{ money(profitability.gross_margin) }}
+                    </p>
+                </div>
+                <div>
+                    <p class="text-muted-foreground">Taux de marge</p>
+                    <p class="font-semibold">{{ profitability.margin_rate !== null ? profitability.margin_rate + ' %' : '—' }}</p>
+                </div>
+            </div>
+        </section>
 
         <!-- Historique -->
         <section class="rounded-xl border border-sidebar-border/70 p-4 dark:border-sidebar-border">
