@@ -121,6 +121,9 @@ const statusVariant: Record<string, 'default' | 'secondary' | 'destructive'> = {
                 <Button variant="outline" as-child>
                     <a href="/crm/clients/export">Exporter CSV</a>
                 </Button>
+                <Button v-if="can.create" variant="outline" as-child>
+                    <Link href="/crm/imports?entity=clients">Importer CSV</Link>
+                </Button>
                 <Button v-if="can.create" @click="showCreate = true">Nouveau client</Button>
             </div>
         </div>

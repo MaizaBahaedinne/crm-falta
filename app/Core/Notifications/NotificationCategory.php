@@ -14,6 +14,7 @@ enum NotificationCategory: string
     case Automation = 'automation';
     case Team = 'team';
     case Billing = 'billing';
+    case Imports = 'imports';
 
     public function label(): string
     {
@@ -25,6 +26,7 @@ enum NotificationCategory: string
             self::Automation => 'Automatisations',
             self::Team => 'Équipe et accès',
             self::Billing => 'Abonnement et facturation',
+            self::Imports => 'Imports de données (fin de traitement)',
         };
     }
 

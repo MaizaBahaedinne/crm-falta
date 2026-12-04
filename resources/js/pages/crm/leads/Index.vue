@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
 import FormField from '@/components/FormField.vue';
 import FormModal from '@/components/FormModal.vue';
@@ -114,9 +114,12 @@ const statusLabels: Record<string, string> = {
                 <option value="">Tous les statuts</option>
                 <option v-for="(label, key) in statusLabels" :key="key" :value="key">{{ label }}</option>
             </FormSelect>
-            <Button v-if="can.create" class="ml-auto" @click="showCreate = true">
-                Nouveau prospect
-            </Button>
+            <div v-if="can.create" class="ml-auto flex gap-2">
+                <Button variant="outline" as-child>
+                    <Link href="/crm/imports?entity=leads">Importer CSV</Link>
+                </Button>
+                <Button @click="showCreate = true">Nouveau prospect</Button>
+            </div>
         </div>
 
         <FormModal

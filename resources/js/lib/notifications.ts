@@ -2,6 +2,7 @@ import {
     Bell,
     CalendarDays,
     CreditCard,
+    FileUp,
     Mail,
     UserPlus,
     Users,
@@ -30,6 +31,7 @@ const icons: Record<string, Component> = {
     automation: Workflow,
     team: Users,
     billing: CreditCard,
+    imports: FileUp,
 };
 
 export function categoryIcon(category: string): Component {

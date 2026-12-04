@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\CRM\Http\Controllers\ClientContactsController;
 use App\Modules\CRM\Http\Controllers\ClientsController;
 use App\Modules\CRM\Http\Controllers\ClientsExportController;
+use App\Modules\CRM\Http\Controllers\ImportsController;
 use App\Modules\CRM\Http\Controllers\LeadsController;
 use App\Modules\CRM\Http\Controllers\PipelineController;
 use Illuminate\Support\Facades\Route;
@@ -35,6 +36,16 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
         Route::put('leads/{lead}', [LeadsController::class, 'update'])->name('leads.update');
         Route::delete('leads/{lead}', [LeadsController::class, 'destroy'])->name('leads.destroy');
         Route::post('leads/{lead}/convert', [LeadsController::class, 'convert'])->name('leads.convert');
+
+        // Imports CSV (clients, prospects)
+        Route::get('imports', [ImportsController::class, 'index'])->name('imports.index');
+        Route::post('imports', [ImportsController::class, 'store'])->middleware('throttle:20,1')->name('imports.store');
+        Route::get('imports/template/{entity}', [ImportsController::class, 'template'])->name('imports.template');
+        Route::get('imports/{import}', [ImportsController::class, 'show'])->name('imports.show');
+        Route::put('imports/{import}', [ImportsController::class, 'analyse'])->middleware('throttle:30,1')->name('imports.analyse');
+        Route::post('imports/{import}/run', [ImportsController::class, 'run'])->name('imports.run');
+        Route::get('imports/{import}/rejected', [ImportsController::class, 'rejected'])->name('imports.rejected');
+        Route::delete('imports/{import}', [ImportsController::class, 'destroy'])->name('imports.destroy');
 
         // Pipeline / opportunités
         Route::get('pipeline', [PipelineController::class, 'index'])->name('pipeline.index');

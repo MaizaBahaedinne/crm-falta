@@ -6,6 +6,7 @@ namespace App\Modules\Automation\Services;
 
 use App\Core\SaaS\Enums\Feature;
 use App\Core\SaaS\Services\Entitlements;
+use App\Core\Shared\BulkOperation;
 use App\Core\Tenancy\TenantContext;
 use App\Modules\Automation\Jobs\RunAutomationJob;
 use App\Modules\Automation\Models\AutomationRule;
@@ -26,6 +27,11 @@ class AutomationService
     {
         if (self::$executing) {
             return; // anti-boucle (CDC §13)
+        }
+
+        // Import de masse sans automatisations demandées.
+        if (BulkOperation::mutesAutomations()) {
+            return;
         }
 
         // Jamais d'automatisation hors contexte tenant (seeders globaux,

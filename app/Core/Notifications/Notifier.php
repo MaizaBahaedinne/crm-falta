@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Notifications;
 
+use App\Core\Shared\BulkOperation;
 use App\Core\Tenancy\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -19,6 +20,8 @@ use Throwable;
  * - L'auteur de l'action n'est jamais notifié de sa propre action.
  * - Les comptes suspendus et les non-membres de l'agence sont écartés.
  * - Une erreur d'envoi (push, etc.) ne fait jamais échouer l'action métier.
+ * - Rien n'est émis pendant une opération de masse (import) : celle-ci
+ *   envoie son propre récapitulatif une fois terminée.
  */
 class Notifier
 {
@@ -27,6 +30,10 @@ class Notifier
      */
     public function send(User|iterable|null $recipients, InAppNotification $notification): void
     {
+        if (BulkOperation::mutesNotifications()) {
+            return;
+        }
+
         $actor = Auth::user();
         $tenant = $notification->tenantId !== null ? Tenant::query()->find($notification->tenantId) : null;
 
