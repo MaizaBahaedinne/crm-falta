@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { usePwa } from '@/composables/usePwa';
-import { enqueueChecklistItem } from '@/lib/pwa/offlineStore';
 
 defineOptions({
     layout: {
@@ -194,8 +193,9 @@ function addItem(checklist: Checklist) {
 }
 
 // Hors ligne (CDC §15) : la case est mise en file et synchronisée au retour
-// de la connexion ; l'état local est affiché en attendant.
-const { isOnline } = usePwa();
+// de la connexion ; l'état local est affiché en attendant. Couvre aussi le
+// réseau instable que le navigateur ne détecte pas (échec de la requête).
+const { isOnline, queueChecklistItem } = usePwa();
 const offlineState = ref<Record<number, boolean>>({});
 
 watch(
@@ -207,14 +207,18 @@ function isDone(item: ChecklistItem): boolean {
     return offlineState.value[item.id] ?? item.is_done;
 }
 
+function queueToggle(item: ChecklistItem) {
+    const next = !isDone(item);
+    queueChecklistItem(
+        { id: item.id, label: item.label, is_done: item.is_done, version: item.updated_at },
+        next,
+    );
+    offlineState.value = { ...offlineState.value, [item.id]: next };
+}
+
 function toggleItem(checklist: Checklist, item: ChecklistItem) {
-    if (!isOnline.value) {
-        const next = !isDone(item);
-        enqueueChecklistItem(
-            { id: item.id, label: item.label, is_done: item.is_done, version: item.updated_at },
-            next,
-        );
-        offlineState.value = { ...offlineState.value, [item.id]: next };
+    if (!isOnline.value || item.id in offlineState.value) {
+        queueToggle(item);
 
         return;
     }
@@ -222,7 +226,14 @@ function toggleItem(checklist: Checklist, item: ChecklistItem) {
     router.patch(
         `/events/${props.event.id}/checklists/${checklist.id}/items/${item.id}`,
         {},
-        { preserveScroll: true },
+        {
+            preserveScroll: true,
+            onNetworkError: () => {
+                queueToggle(item);
+
+                return false;
+            },
+        },
     );
 }
 

@@ -1,15 +1,22 @@
 /**
  * Données hors ligne et file de synchronisation différée (CDC §15).
  *
- * Stockage : localStorage du navigateur de l'utilisateur connecté, effacé à
- * la déconnexion. Le format est partagé avec public/offline.html (page de
- * repli servie par le service worker) : toute évolution doit y être
- * répercutée (clés STORAGE_* et forme des opérations).
+ * Stockage : localStorage du navigateur de l'utilisateur connecté.
+ * - L'instantané (données consultables) est effacé dès qu'aucun utilisateur
+ *   n'est connecté (déconnexion ou session expirée).
+ * - La file d'opérations survit à l'expiration de session (un travail hors
+ *   ligne de plusieurs heures ne doit pas être perdu) : elle est rattachée à
+ *   son propriétaire, rejouée à sa reconnexion, et détruite si un autre
+ *   utilisateur se connecte sur l'appareil.
+ * Le format est partagé avec public/offline.html (page de repli servie par
+ * le service worker) : toute évolution doit y être répercutée (clés
+ * STORAGE_* et forme des opérations).
  */
 import { ref } from 'vue';
 
 export const STORAGE_SNAPSHOT = 'falta:pwa:snapshot';
 export const STORAGE_QUEUE = 'falta:pwa:queue';
+export const STORAGE_QUEUE_OWNER = 'falta:pwa:queue-owner';
 
 export interface OfflineItem {
     id: number;
@@ -101,10 +108,22 @@ export function writeQueue(queue: QueuedOperation[]): void {
     pendingCount.value = queue.length;
 }
 
-/** Efface toutes les données hors ligne (déconnexion, changement d'utilisateur). */
-export function clearOfflineData(): void {
+/** Efface l'instantané consultable (déconnexion, session expirée). */
+export function clearSnapshot(): void {
     localStorage.removeItem(STORAGE_SNAPSHOT);
+}
+
+/** Identifiant de l'utilisateur propriétaire de la file, s'il y en a une. */
+export function queueOwner(): number | null {
+    const raw = localStorage.getItem(STORAGE_QUEUE_OWNER);
+
+    return raw === null ? null : Number(raw);
+}
+
+/** Détruit la file (autre utilisateur connecté sur l'appareil). */
+export function discardQueue(): void {
     localStorage.removeItem(STORAGE_QUEUE);
+    localStorage.removeItem(STORAGE_QUEUE_OWNER);
     pendingCount.value = 0;
 }
 
@@ -127,7 +146,10 @@ export function enqueueChecklistItem(
         version: string | null;
     },
     isDone: boolean,
+    ownerId: number,
 ): void {
+    localStorage.setItem(STORAGE_QUEUE_OWNER, String(ownerId));
+
     const queue = readQueue();
     const existing = queue.find((op) => op.item_id === item.id);
 

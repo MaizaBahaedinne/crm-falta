@@ -156,11 +156,18 @@ it('n\'envoie en push que si VAPID est configuré et un appareil abonné', funct
     config(['webpush.vapid.public_key' => null]);
     expect($notification->via($user))->toBe(['database']);
 
-    config(['webpush.vapid.public_key' => 'BPublicKey']);
+    config(['webpush.vapid.public_key' => 'BPublicKey', 'webpush.vapid.private_key' => 'PrivateKey']);
     expect($notification->via($user))->toBe(['database']);
 
     $user->updatePushSubscription('https://push.example.test/sub', 'k', 't');
-    expect($notification->via($user))->toBe(['database', WebPushChannel::class])
+    expect($notification->via($user))->toBe(['database', WebPushChannel::class]);
+
+    // Configuration partielle (clé privée absente) : pas de push.
+    config(['webpush.vapid.private_key' => null]);
+    expect($notification->via($user))->toBe(['database']);
+
+    config(['webpush.vapid.private_key' => 'PrivateKey']);
+    expect($notification->via($user))
         ->and($notification->toWebPush($user, $notification)->toArray())
         ->toMatchArray(['body' => 'Relancer le client', 'data' => ['url' => '/events/1']]);
 });

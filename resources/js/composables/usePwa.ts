@@ -7,10 +7,13 @@ import type { Page } from '@inertiajs/core';
 import { ref } from 'vue';
 import { toast } from 'vue-sonner';
 import {
-    clearOfflineData,
+    clearSnapshot,
+    discardQueue,
+    enqueueChecklistItem,
     flushQueue,
     jsonRequest,
     pendingCount,
+    queueOwner,
     readQueue,
     readSnapshot,
     refreshSnapshot,
@@ -33,6 +36,9 @@ const isStandalone = ref(false);
 const pushSubscribed = ref(false);
 
 let currentUserId: number | null = null;
+let currentHasTenant = false;
+// Peut être null sur la première page après connexion (agence résolue par
+// le middleware après le partage des props) : le serveur fait foi.
 let currentTenantId: number | null = null;
 let lastRefresh = 0;
 
@@ -43,7 +49,7 @@ const pushSupported = (): boolean =>
     'Notification' in window;
 
 async function refreshIfStale(force = false): Promise<void> {
-    if (!isOnline.value || currentUserId === null || currentTenantId === null) {
+    if (!isOnline.value || currentUserId === null || !currentHasTenant) {
         return;
     }
 
@@ -51,7 +57,8 @@ async function refreshIfStale(force = false): Promise<void> {
     const mismatch =
         snapshot !== null &&
         (snapshot.user_id !== currentUserId ||
-            snapshot.tenant_id !== currentTenantId);
+            (currentTenantId !== null &&
+                snapshot.tenant_id !== currentTenantId));
 
     if (!force && !mismatch && Date.now() - lastRefresh < SNAPSHOT_MAX_AGE_MS) {
         return;
@@ -124,17 +131,26 @@ function onPage(page: Page): void {
         | undefined;
     const userId = auth?.user?.id ?? null;
 
-    // Déconnexion ou changement d'utilisateur : rien ne doit subsister.
+    // Plus personne de connecté (déconnexion, session expirée) ou changement
+    // d'utilisateur : l'instantané consultable disparaît.
     if (
         userId === null ||
         (currentUserId !== null && userId !== currentUserId)
     ) {
-        clearOfflineData();
+        clearSnapshot();
         lastSnapshotAt.value = null;
     }
 
+    // La file en attente n'est rejouée que pour son propriétaire.
+    const owner = queueOwner();
+
+    if (userId !== null && owner !== null && owner !== userId) {
+        discardQueue();
+    }
+
     currentUserId = userId;
-    currentTenantId = auth?.hasTenant ? (auth.currentTenantId ?? null) : null;
+    currentHasTenant = auth?.hasTenant ?? false;
+    currentTenantId = auth?.currentTenantId ?? null;
 
     if (userId === null) {
         return;
@@ -229,6 +245,21 @@ async function install(): Promise<void> {
     installPrompt.value = null;
 }
 
+/** Met en file l'état d'un élément de checklist pour l'utilisateur courant. */
+function queueChecklistItem(
+    item: {
+        id: number;
+        label: string;
+        is_done: boolean;
+        version: string | null;
+    },
+    isDone: boolean,
+): void {
+    if (currentUserId !== null) {
+        enqueueChecklistItem(item, isDone, currentUserId);
+    }
+}
+
 /** À appeler une fois au démarrage de l'application. */
 export function initPwa(): void {
     if (typeof window === 'undefined') {
@@ -267,6 +298,14 @@ export function initPwa(): void {
         isOnline.value = false;
     });
 
+    // Filet de sécurité : échec réseau alors que le navigateur se croyait en
+    // ligne (aucun événement « online » ne suivra).
+    window.setInterval(() => {
+        if (pendingCount.value > 0 && isOnline.value) {
+            void syncNow();
+        }
+    }, 60_000);
+
     lastSnapshotAt.value = readSnapshot()?.generated_at ?? null;
 
     router.on('navigate', (event) => onPage(event.detail.page));
@@ -283,6 +322,7 @@ export function usePwa() {
         pushSubscribed,
         pushSupported,
         syncNow,
+        queueChecklistItem,
         refreshNow: () => refreshIfStale(true),
         enablePush,
         disablePush,

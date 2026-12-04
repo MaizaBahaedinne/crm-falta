@@ -12,7 +12,7 @@ Dépendance unidirectionnelle : **Pwa → Events**.
 | Service worker | `public/sw.js`, enregistré en production uniquement (`import.meta.env.PROD`) |
 | Cache des ressources statiques | `/build/*`, `/icons/*`, polices : cache-first (fichiers versionnés), cache plafonné à 200 entrées |
 | Consultation hors ligne autorisée | Instantané `GET /pwa/offline-data` : événements **confirmés / en préparation / en cours** (50 max) + checklists. Lu par `offline.html` quand une navigation échoue |
-| Synchronisation différée | Cases de checklist cochées hors ligne (fiche événement ou page hors ligne) → file locale → `POST /pwa/sync` au retour de la connexion |
+| Synchronisation différée | Cases de checklist cochées hors ligne (fiche événement ou page hors ligne), ou dont l'envoi échoue sur un réseau instable → file locale → `POST /pwa/sync` au retour de la connexion, à chaque navigation et toutes les minutes tant qu'il reste des opérations |
 | Gestion des conflits | Chaque opération porte un **état cible** + la **version** (`updated_at`) vue hors ligne. Si l'élément a changé côté serveur depuis, et que l'état diffère : `conflict`, le serveur fait foi, l'utilisateur est averti. Rejouer une opération est sans effet (idempotent) |
 | Indicateur de connexion | `ConnectionStatus.vue` dans l'en-tête : « Hors ligne », nombre de modifications en attente, bouton de synchronisation |
 | Notifications push | Web Push (VAPID) via `laravel-notification-channels/webpush` ; les notifications d'automatisation (`AutomationNotification`) partent aussi en push si VAPID est configuré et l'appareil abonné |
@@ -22,7 +22,8 @@ Dépendance unidirectionnelle : **Pwa → Events**.
 
 - Le service worker **ne met jamais en cache** les pages Inertia, le JSON ni aucune réponse applicative : seulement les fichiers statiques publics.
 - L'instantané hors ligne exclut volontairement budgets, devis, factures, client et notes. Il est servi en `Cache-Control: no-store, private`.
-- Il est stocké dans le `localStorage` de l'utilisateur et **effacé à la déconnexion** ou au changement d'utilisateur (détecté à chaque navigation Inertia), puis rafraîchi au changement d'agence.
+- Il est stocké dans le `localStorage` de l'utilisateur et **effacé dès qu'aucun utilisateur n'est connecté** (déconnexion, session expirée) ou au changement d'utilisateur (détecté à chaque navigation Inertia), puis rafraîchi au changement d'agence.
+- La **file des modifications en attente survit à l'expiration de session** (un travail hors ligne de plusieurs heures dépasse les 120 min de session) : elle est rattachée à son propriétaire, rejouée à sa reconnexion et détruite si un autre utilisateur se connecte sur l'appareil. Elle ne contient que des identifiants, des libellés de tâches et l'état coché.
 - `POST /pwa/sync` revalide tout côté serveur : portée tenant (scope global), permission `events.update` sur l'événement, existence de l'élément. Limité à 100 opérations par appel, 30 appels/minute.
 - Abonnements push : endpoint HTTPS obligatoire ; clic sur une notification limité aux URL de l'application.
 

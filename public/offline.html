@@ -44,6 +44,7 @@
     // Format partagé avec resources/js/lib/pwa/offlineStore.ts.
     var STORAGE_SNAPSHOT = 'falta:pwa:snapshot';
     var STORAGE_QUEUE = 'falta:pwa:queue';
+    var STORAGE_QUEUE_OWNER = 'falta:pwa:queue-owner';
 
     function read(key, fallback) {
         try { var raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch (e) { return fallback; }
@@ -72,9 +73,10 @@
             queue.push({ id: uuid(), type: 'checklist_item.set', item_id: item.id, is_done: isDone, base_version: item.version,
                 original_is_done: item.is_done, label: item.label, queued_at: new Date().toISOString() });
         }
+        var snapshot = read(STORAGE_SNAPSHOT, null);
+        localStorage.setItem(STORAGE_QUEUE_OWNER, String(snapshot.user_id));
         localStorage.setItem(STORAGE_QUEUE, JSON.stringify(queue));
 
-        var snapshot = read(STORAGE_SNAPSHOT, null);
         snapshot.events.forEach(function (ev) { ev.checklists.forEach(function (cl) { cl.items.forEach(function (i) { if (i.id === item.id) i.is_done = isDone; }); }); });
         localStorage.setItem(STORAGE_SNAPSHOT, JSON.stringify(snapshot));
         render();

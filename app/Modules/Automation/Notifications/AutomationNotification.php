@@ -26,7 +26,10 @@ class AutomationNotification extends Notification
     {
         $channels = ['database'];
 
+        // Les deux clés sont requises : une configuration partielle ferait
+        // échouer l'envoi après l'écriture en base (doublons à la reprise).
         if (filled(config('webpush.vapid.public_key'))
+            && filled(config('webpush.vapid.private_key'))
             && $notifiable instanceof User
             && $notifiable->pushSubscriptions()->exists()) {
             $channels[] = WebPushChannel::class;
