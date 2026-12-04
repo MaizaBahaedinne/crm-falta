@@ -133,6 +133,8 @@ class SubscriptionService
         ]);
 
         $this->refreshPaymentStatus($invoice->subscription);
+
+        app(BillingNotifications::class)->toOwners($invoice->tenant, "Paiement de la facture {$invoice->number} reçu", 'Merci !', 'success');
     }
 
     public function voidInvoice(SaasInvoice $invoice): void
@@ -162,6 +164,18 @@ class SubscriptionService
                 $this->fallback($subscription, 'trial_ended');
                 $stats['trials_ended']++;
             });
+
+        // Rappel 3 jours avant la fin d'un essai.
+        TenantSubscription::query()
+            ->with(['tenant', 'plan'])
+            ->where('status', SubscriptionStatus::Trialing)
+            ->whereDate('trial_ends_at', today()->addDays(3))
+            ->each(fn (TenantSubscription $subscription) => app(BillingNotifications::class)->toOwners(
+                $subscription->tenant,
+                "Votre essai {$subscription->plan?->name} se termine le ".$subscription->trial_ends_at?->format('d/m/Y'),
+                'Choisissez votre plan pour conserver tous les modules.',
+                'warning',
+            ));
 
         // Résiliations arrivées à échéance.
         TenantSubscription::query()
@@ -224,6 +238,13 @@ class SubscriptionService
         }
 
         $this->subscribe($tenant, $fallback, 0, $reason);
+
+        app(BillingNotifications::class)->toOwners(
+            $tenant,
+            $reason === 'trial_ended' ? 'Votre période d\'essai est terminée' : 'Votre abonnement a pris fin',
+            "Votre agence est passée sur le plan {$fallback->name}.",
+            'warning',
+        );
     }
 
     /**
@@ -246,6 +267,10 @@ class SubscriptionService
         if ($subscription->status !== $status) {
             $subscription->update(['status' => $status]);
             $this->log($subscription, $overdue ? 'past_due' : 'payment_regularized', $overdue ? 'Paiement en retard' : 'Paiement régularisé');
+
+            if ($overdue) {
+                app(BillingNotifications::class)->toOwners($subscription->tenant, 'Facture d\'abonnement en retard', 'Réglez la facture échue pour éviter une suspension.', 'danger');
+            }
         }
 
         return $status;

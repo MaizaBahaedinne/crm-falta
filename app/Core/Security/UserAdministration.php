@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Core\Security;
 
+use App\Core\Notifications\InAppNotification;
+use App\Core\Notifications\NotificationCategory;
+use App\Core\Notifications\Notifier;
 use App\Core\SaaS\Enums\Quota;
 use App\Core\SaaS\Services\Entitlements;
 use App\Core\Tenancy\Models\Tenant;
@@ -156,6 +159,10 @@ class UserAdministration
         });
 
         $this->log($actor, $user, 'tenant_added', "Ajouté à l'agence {$tenant->name} (rôle {$role})");
+
+        app(Notifier::class)->send($user, new InAppNotification(
+            NotificationCategory::Team, "Vous avez rejoint l'agence {$tenant->name}", "Rôle : {$role}", '/dashboard', 'success', $tenant->id, $actor->name,
+        ));
     }
 
     public function changeTenantRole(User $actor, User $user, Tenant $tenant, string $role): void
@@ -171,6 +178,10 @@ class UserAdministration
         $this->syncRoleIn($user, $tenant, $role);
 
         $this->log($actor, $user, 'tenant_role_changed', "Rôle dans {$tenant->name} : {$role}");
+
+        app(Notifier::class)->send($user, new InAppNotification(
+            NotificationCategory::Team, "Votre rôle dans {$tenant->name} a changé", "Nouveau rôle : {$role}", null, 'info', $tenant->id, $actor->name,
+        ));
     }
 
     public function removeFromTenant(User $actor, User $user, Tenant $tenant): void

@@ -27,6 +27,8 @@ Schedule::command('queue:work database --stop-when-empty --max-time=50')
 Schedule::command('automation:scan')->dailyAt('07:00');
 
 // Abonnements SaaS : fins d'essai, renouvellements + factures, retards
+Schedule::command('notifications:scan')->dailyAt('07:30')->withoutOverlapping();
+
 Schedule::command('saas:billing')->dailyAt('06:00')->withoutOverlapping();
 
 // Supervision : preuve de vie du planificateur (tableau de bord SaaS)

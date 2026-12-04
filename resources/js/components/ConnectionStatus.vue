@@ -6,7 +6,7 @@ const { isOnline, pendingCount, syncing, syncNow } = usePwa();
 </script>
 
 <template>
-    <div class="ml-auto flex items-center gap-2 text-xs" aria-live="polite">
+    <div class="flex items-center gap-2 text-xs" aria-live="polite">
         <span
             v-if="!isOnline"
             class="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-1 font-medium text-destructive"

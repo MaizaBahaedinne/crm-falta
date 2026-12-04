@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Notifications\Channels\TenantDatabaseChannel;
 use App\Core\Tenancy\TenantResolver;
 use App\Models\User;
 use App\Modules\Automation\Notifications\AutomationNotification;
@@ -154,22 +155,22 @@ it('n\'envoie en push que si VAPID est configuré et un appareil abonné', funct
     $notification = new AutomationNotification('Relancer le client', '/events/1');
 
     config(['webpush.vapid.public_key' => null]);
-    expect($notification->via($user))->toBe(['database']);
+    expect($notification->via($user))->toBe([TenantDatabaseChannel::class]);
 
     config(['webpush.vapid.public_key' => 'BPublicKey', 'webpush.vapid.private_key' => 'PrivateKey']);
-    expect($notification->via($user))->toBe(['database']);
+    expect($notification->via($user))->toBe([TenantDatabaseChannel::class]);
 
     $user->updatePushSubscription('https://push.example.test/sub', 'k', 't');
-    expect($notification->via($user))->toBe(['database', WebPushChannel::class]);
+    expect($notification->via($user))->toBe([TenantDatabaseChannel::class, WebPushChannel::class]);
 
     // Configuration partielle (clé privée absente) : pas de push.
     config(['webpush.vapid.private_key' => null]);
-    expect($notification->via($user))->toBe(['database']);
+    expect($notification->via($user))->toBe([TenantDatabaseChannel::class]);
 
     config(['webpush.vapid.private_key' => 'PrivateKey']);
     expect($notification->via($user))
         ->and($notification->toWebPush($user, $notification)->toArray())
-        ->toMatchArray(['body' => 'Relancer le client', 'data' => ['url' => '/events/1']]);
+        ->toMatchArray(['title' => 'Relancer le client', 'data' => ['url' => '/events/1']]);
 });
 
 it('expose la page de paramètres de l\'application', function () {

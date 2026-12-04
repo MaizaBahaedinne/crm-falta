@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Core\Security\Http\Controllers;
 
+use App\Core\Notifications\InAppNotification;
+use App\Core\Notifications\NotificationCategory;
+use App\Core\Notifications\Notifier;
 use App\Core\SaaS\Enums\Quota;
 use App\Core\SaaS\Services\Entitlements;
 use App\Core\Security\DefaultRoles;
@@ -88,6 +91,10 @@ class TeamController
         $tenant->users()->attach($member, ['is_owner' => false]);
         $member->syncRoles([$validated['role']]);
 
+        app(Notifier::class)->send($member, new InAppNotification(
+            NotificationCategory::Team, "Vous avez rejoint l'agence {$tenant->name}", "Rôle : {$validated['role']}", '/dashboard', 'success', $tenant->id, $request->user()->name,
+        ));
+
         return back()->with('success', 'Collaborateur ajouté à l\'agence.');
     }
 
@@ -108,6 +115,10 @@ class TeamController
         ]);
 
         $member->syncRoles([$validated['role']]);
+
+        app(Notifier::class)->send($member, new InAppNotification(
+            NotificationCategory::Team, "Votre rôle dans {$tenant->name} a changé", "Nouveau rôle : {$validated['role']}", null, 'info', $tenant->id, $request->user()->name,
+        ));
 
         return back()->with('success', 'Rôle mis à jour.');
     }

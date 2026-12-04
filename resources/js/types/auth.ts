@@ -20,6 +20,7 @@ export type Auth = {
     /** Modules optionnels inclus dans le plan (finance, marketing, automation, ai). */
     features: string[];
     canManageBilling: boolean;
+    unreadNotifications: number;
 };
 
 export type Passkey = {

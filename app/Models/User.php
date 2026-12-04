@@ -29,6 +29,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string|null $suspension_reason
  * @property Carbon|null $last_login_at
  * @property string|null $last_login_ip
+ * @property array<string, array<string, bool>>|null $notification_preferences
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
@@ -65,6 +66,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'is_super_admin' => 'boolean',
             'suspended_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'notification_preferences' => 'array',
             'two_factor_confirmed_at' => 'datetime',
         ];
     }

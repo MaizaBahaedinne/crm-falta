@@ -26,7 +26,9 @@ class SaasInvoiceService
             return null;
         }
 
-        return DB::transaction(function () use ($subscription, $periodStart, $periodEnd): SaasInvoice {
+        $issued = false;
+
+        $invoice = DB::transaction(function () use ($subscription, $periodStart, $periodEnd, &$issued): SaasInvoice {
             $existing = SaasInvoice::query()
                 ->where('subscription_id', $subscription->id)
                 ->whereDate('period_start', $periodStart->toDateString())
@@ -41,6 +43,8 @@ class SaasInvoiceService
             $taxRate = Money::of(config('saas.tax_rate'), 2);
             $taxAmount = bcdiv(bcmul($amount, $taxRate, 5), '100', 3);
             $stamp = Money::of(config('saas.stamp_duty'));
+
+            $issued = true;
 
             return SaasInvoice::query()->create([
                 'tenant_id' => $subscription->tenant_id,
@@ -60,6 +64,16 @@ class SaasInvoiceService
                 'due_at' => today()->addDays((int) config('saas.payment_terms_days'))->toDateString(),
             ]);
         });
+
+        if ($issued) {
+            app(BillingNotifications::class)->toOwners(
+                $subscription->tenant,
+                "Nouvelle facture d'abonnement {$invoice->number}",
+                "{$invoice->total} {$invoice->currency} TTC · échéance le ".$invoice->due_at->format('d/m/Y'),
+            );
+        }
+
+        return $invoice;
     }
 
     private function nextNumber(): string

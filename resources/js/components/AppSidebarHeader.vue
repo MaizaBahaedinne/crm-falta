@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import Breadcrumbs from '@/components/Breadcrumbs.vue';
 import ConnectionStatus from '@/components/ConnectionStatus.vue';
+import HeaderUserMenu from '@/components/HeaderUserMenu.vue';
+import NotificationBell from '@/components/NotificationBell.vue';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import type { BreadcrumbItem } from '@/types';
 
@@ -24,6 +26,10 @@ withDefaults(
                 <Breadcrumbs :breadcrumbs="breadcrumbs" />
             </template>
         </div>
-        <ConnectionStatus />
+        <div class="ml-auto flex items-center gap-2">
+            <ConnectionStatus />
+            <NotificationBell />
+            <HeaderUserMenu />
+        </div>
     </header>
 </template>

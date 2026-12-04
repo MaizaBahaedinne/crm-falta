@@ -1,5 +1,6 @@
 <?php
 
+use App\Core\Notifications\Http\Controllers\NotificationsController;
 use App\Core\SaaS\Http\Controllers\OnboardingController;
 use App\Core\SaaS\Http\Controllers\SubscriptionController;
 use App\Core\Security\Http\Controllers\TeamController;
@@ -35,6 +36,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Onboarding : création de l'agence d'un compte qui n'en a pas (phase 8)
     Route::get('onboarding', [OnboardingController::class, 'create'])->name('onboarding.create');
     Route::post('onboarding', [OnboardingController::class, 'store'])->middleware('throttle:5,1')->name('onboarding.store');
+});
+
+// Centre de notifications interne : agence active résolue si le compte en a
+// une (barre latérale complète), sans l'exiger (Super Admin sans agence).
+Route::middleware(['auth', 'verified', 'tenant:optional'])->group(function () {
+    Route::get('notifications', [NotificationsController::class, 'index'])->name('notifications.index');
+    Route::get('notifications/feed', [NotificationsController::class, 'feed'])->middleware('throttle:120,1')->name('notifications.feed');
+    Route::post('notifications/read-all', [NotificationsController::class, 'readAll'])->name('notifications.read-all');
+    Route::get('notifications/{id}/open', [NotificationsController::class, 'open'])->name('notifications.open');
+    Route::post('notifications/{id}/read', [NotificationsController::class, 'read'])->name('notifications.read');
+    Route::delete('notifications/{id}', [NotificationsController::class, 'destroy'])->name('notifications.destroy');
+    Route::get('settings/notifications', [NotificationsController::class, 'preferences'])->name('notifications.preferences');
+    Route::put('settings/notifications', [NotificationsController::class, 'updatePreferences'])->name('notifications.preferences.update');
 });
 
 require __DIR__.'/settings.php';

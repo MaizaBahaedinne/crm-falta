@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Core\Notifications\Http\Controllers\NotificationsController;
 use App\Core\SaaS\Enums\SubscriptionStatus;
 use App\Core\SaaS\Models\SaasInvoice;
 use App\Core\SaaS\Services\Entitlements;
@@ -66,6 +67,10 @@ class HandleInertiaRequests extends Middleware
                 'features' => fn () => app(TenantContext::class)->has()
                     ? app(Entitlements::class)->features()
                     : [],
+                // Compteur de la cloche (rafraîchi à chaque navigation, puis par interrogation).
+                'unreadNotifications' => fn () => $request->user()
+                    ? NotificationsController::inbox($request)->whereNull('read_at')->count()
+                    : 0,
                 'canManageBilling' => fn () => app(TenantContext::class)->has()
                     && ($request->user()?->can('settings.manage') ?? false),
             ],

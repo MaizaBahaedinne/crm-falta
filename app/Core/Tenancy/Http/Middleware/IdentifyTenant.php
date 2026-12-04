@@ -15,6 +15,9 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Résout le tenant côté serveur et le place dans le TenantContext.
  * À appliquer sur toutes les routes métier (jamais sur l'espace /saas).
+ *
+ * Mode « tenant:optional » (paramètres, notifications) : l'agence est
+ * résolue si le compte en a une, sinon la requête continue sans contexte.
  */
 class IdentifyTenant
 {
@@ -24,9 +27,13 @@ class IdentifyTenant
         private readonly Entitlements $entitlements,
     ) {}
 
-    public function handle(Request $request, Closure $next): Response
+    public function handle(Request $request, Closure $next, ?string $mode = null): Response
     {
         $tenant = $this->resolver->resolve($request);
+
+        if ($tenant === null && $mode === 'optional') {
+            return $next($request);
+        }
 
         if ($tenant === null) {
             $user = $request->user();
