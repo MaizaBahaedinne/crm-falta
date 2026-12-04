@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
+import FormField from '@/components/FormField.vue';
+import FormModal from '@/components/FormModal.vue';
+import FormSelect from '@/components/FormSelect.vue';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
 
 defineOptions({
     layout: {
@@ -85,6 +92,12 @@ const statusLabels: Record<string, string> = {
     inactive: 'Inactif',
     archived: 'Archivé',
 };
+
+const statusVariant: Record<string, 'default' | 'secondary' | 'destructive'> = {
+    active: 'default',
+    inactive: 'secondary',
+    archived: 'destructive',
+};
 </script>
 
 <template>
@@ -92,79 +105,97 @@ const statusLabels: Record<string, string> = {
 
     <div class="flex h-full flex-1 flex-col gap-4 p-4">
         <div class="flex flex-wrap items-center gap-3">
-            <input
+            <Input
                 v-model="q"
                 type="search"
                 placeholder="Rechercher (nom, email, téléphone, matricule…)"
-                class="w-72 rounded-md border border-input bg-background px-3 py-2 text-sm"
+                class="w-72"
             />
-            <select
-                v-model="status"
-                class="rounded-md border border-input bg-background px-3 py-2 text-sm"
-            >
+            <FormSelect v-model="status" class="w-44">
                 <option value="">Tous les statuts</option>
                 <option value="active">Actif</option>
                 <option value="inactive">Inactif</option>
                 <option value="archived">Archivé</option>
-            </select>
+            </FormSelect>
             <div class="ml-auto flex gap-2">
-                <a
-                    href="/crm/clients/export"
-                    class="rounded-md border border-input px-4 py-2 text-sm"
-                >
-                    Exporter CSV
-                </a>
-                <button
-                    v-if="can.create"
-                    type="button"
-                    class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-                    @click="showCreate = !showCreate"
-                >
-                    Nouveau client
-                </button>
+                <Button variant="outline" as-child>
+                    <a href="/crm/clients/export">Exporter CSV</a>
+                </Button>
+                <Button v-if="can.create" @click="showCreate = true">Nouveau client</Button>
             </div>
         </div>
 
-        <form
-            v-if="showCreate"
-            class="grid gap-3 rounded-xl border border-sidebar-border/70 p-4 md:grid-cols-3 dark:border-sidebar-border"
-            @submit.prevent="submit"
+        <FormModal
+            v-model:open="showCreate"
+            title="Nouveau client"
+            description="Fiche entreprise ou particulier — seuls le type et le nom sont obligatoires."
+            submit-label="Créer le client"
+            :processing="form.processing"
+            @submit="submit"
         >
-            <select v-model="form.type" class="rounded-md border border-input bg-background px-3 py-2 text-sm">
-                <option value="company">Entreprise</option>
-                <option value="individual">Particulier</option>
-            </select>
-            <input v-model="form.name" required placeholder="Raison sociale / Nom *" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.trade_name" placeholder="Nom commercial" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.tax_id" placeholder="Matricule fiscal" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.sector" placeholder="Secteur d'activité" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.email" type="email" placeholder="Email" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.phone" placeholder="Téléphone" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.governorate" placeholder="Gouvernorat" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.city" placeholder="Ville" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <select v-model="form.lead_source_id" class="rounded-md border border-input bg-background px-3 py-2 text-sm">
-                <option :value="null">Source d'acquisition…</option>
-                <option v-for="s in leadSources" :key="s.id" :value="s.id">{{ s.name }}</option>
-            </select>
-            <div class="flex items-center gap-2 md:col-span-2">
-                <button
-                    type="submit"
-                    :disabled="form.processing"
-                    class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
-                >
-                    Créer
-                </button>
-                <label v-if="duplicateError" class="flex items-center gap-2 text-sm">
-                    <input v-model="form.force" type="checkbox" /> Forcer la création
+            <div class="grid gap-4 sm:grid-cols-2">
+                <FormField label="Type" required :error="form.errors.type">
+                    <FormSelect v-model="form.type">
+                        <option value="company">Entreprise</option>
+                        <option value="individual">Particulier</option>
+                    </FormSelect>
+                </FormField>
+                <FormField label="Raison sociale / Nom" required :error="form.errors.name">
+                    <Input v-model="form.name" required />
+                </FormField>
+                <FormField label="Nom commercial" :error="form.errors.trade_name">
+                    <Input v-model="form.trade_name" />
+                </FormField>
+                <FormField label="Matricule fiscal" :error="form.errors.tax_id">
+                    <Input v-model="form.tax_id" />
+                </FormField>
+                <FormField label="Secteur d'activité" :error="form.errors.sector">
+                    <Input v-model="form.sector" />
+                </FormField>
+                <FormField label="Source d'acquisition" :error="form.errors.lead_source_id">
+                    <FormSelect v-model="form.lead_source_id">
+                        <option :value="null">—</option>
+                        <option v-for="s in leadSources" :key="s.id" :value="s.id">{{ s.name }}</option>
+                    </FormSelect>
+                </FormField>
+            </div>
+
+            <p class="pt-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Coordonnées</p>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <FormField label="Email" :error="form.errors.email">
+                    <Input v-model="form.email" type="email" />
+                </FormField>
+                <FormField label="Téléphone" :error="form.errors.phone">
+                    <Input v-model="form.phone" />
+                </FormField>
+                <FormField label="Gouvernorat" :error="form.errors.governorate">
+                    <Input v-model="form.governorate" />
+                </FormField>
+                <FormField label="Ville" :error="form.errors.city">
+                    <Input v-model="form.city" />
+                </FormField>
+                <FormField label="Adresse" full :error="form.errors.address">
+                    <Input v-model="form.address" />
+                </FormField>
+                <FormField label="Site web" full :error="form.errors.website">
+                    <Input v-model="form.website" />
+                </FormField>
+            </div>
+
+            <div
+                v-if="duplicateError"
+                class="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm"
+            >
+                <p class="text-amber-700 dark:text-amber-400">{{ duplicateError }}</p>
+                <label class="mt-2 flex items-center gap-2 text-sm">
+                    <Checkbox
+                        :model-value="form.force"
+                        @update:model-value="form.force = $event === true"
+                    />
+                    Créer quand même
                 </label>
             </div>
-            <p v-if="duplicateError" class="text-sm text-destructive md:col-span-3">
-                {{ duplicateError }}
-            </p>
-            <p v-if="form.errors.name" class="text-sm text-destructive md:col-span-3">
-                {{ form.errors.name }}
-            </p>
-        </form>
+        </FormModal>
 
         <div class="overflow-x-auto rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
             <table class="w-full text-left text-sm">
@@ -193,7 +224,11 @@ const statusLabels: Record<string, string> = {
                         <td class="px-4 py-3 text-muted-foreground">{{ client.phone ?? '—' }}</td>
                         <td class="px-4 py-3 text-muted-foreground">{{ client.city ?? '—' }}</td>
                         <td class="px-4 py-3 text-muted-foreground">{{ client.owner ?? '—' }}</td>
-                        <td class="px-4 py-3">{{ statusLabels[client.status] ?? client.status }}</td>
+                        <td class="px-4 py-3">
+                            <Badge :variant="statusVariant[client.status] ?? 'secondary'">
+                                {{ statusLabels[client.status] ?? client.status }}
+                            </Badge>
+                        </td>
                     </tr>
                     <tr v-if="clients.data.length === 0">
                         <td colspan="6" class="px-4 py-8 text-center text-muted-foreground">

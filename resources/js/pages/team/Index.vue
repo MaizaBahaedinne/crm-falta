@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
+import FormField from '@/components/FormField.vue';
+import FormModal from '@/components/FormModal.vue';
+import FormSelect from '@/components/FormSelect.vue';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
 defineOptions({
     layout: {
@@ -58,41 +63,33 @@ function removeMember(member: Member) {
     <div class="flex h-full flex-1 flex-col gap-4 p-4">
         <div class="flex items-center">
             <h1 class="text-xl font-semibold">Équipe de l'agence</h1>
-            <button
-                type="button"
-                class="ml-auto rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-                @click="showForm = !showForm"
-            >
-                Ajouter un collaborateur
-            </button>
+            <Button class="ml-auto" @click="showForm = true">Ajouter un collaborateur</Button>
         </div>
 
-        <form
-            v-if="showForm"
-            class="grid gap-3 rounded-xl border border-sidebar-border/70 p-4 md:grid-cols-4 dark:border-sidebar-border"
-            @submit.prevent="submit"
+        <FormModal
+            v-model:open="showForm"
+            size="sm"
+            title="Ajouter un collaborateur"
+            description="Si l'email correspond à un compte existant, il sera rattaché à l'agence (le mot de passe est alors ignoré)."
+            submit-label="Ajouter"
+            :processing="form.processing"
+            @submit="submit"
         >
-            <input v-model="form.name" required placeholder="Nom *" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.email" required type="email" placeholder="Email *" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input
-                v-model="form.password"
-                type="password"
-                placeholder="Mot de passe (nouveau compte)"
-                class="rounded-md border border-input bg-background px-3 py-2 text-sm"
-            />
-            <select v-model="form.role" class="rounded-md border border-input bg-background px-3 py-2 text-sm">
-                <option v-for="r in assignableRoles" :key="r" :value="r">{{ r }}</option>
-            </select>
-            <div class="md:col-span-4">
-                <button type="submit" :disabled="form.processing" class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
-                    Ajouter
-                </button>
-                <p class="mt-1 text-xs text-muted-foreground">
-                    Si l'email correspond à un compte existant, il sera rattaché à l'agence (le mot de passe est alors ignoré).
-                </p>
-                <p v-for="(err, key) in form.errors" :key="key" class="mt-1 text-sm text-destructive">{{ err }}</p>
-            </div>
-        </form>
+            <FormField label="Nom" required :error="form.errors.name">
+                <Input v-model="form.name" required />
+            </FormField>
+            <FormField label="Email" required :error="form.errors.email">
+                <Input v-model="form.email" type="email" required />
+            </FormField>
+            <FormField label="Mot de passe (nouveau compte)" :error="form.errors.password">
+                <Input v-model="form.password" type="password" />
+            </FormField>
+            <FormField label="Rôle" :error="form.errors.role">
+                <FormSelect v-model="form.role">
+                    <option v-for="r in assignableRoles" :key="r" :value="r">{{ r }}</option>
+                </FormSelect>
+            </FormField>
+        </FormModal>
 
         <div class="overflow-x-auto rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
             <table class="w-full text-left text-sm">
@@ -113,24 +110,25 @@ function removeMember(member: Member) {
                         <td class="px-4 py-3 text-muted-foreground">{{ member.email }}</td>
                         <td class="px-4 py-3">
                             <span v-if="member.is_owner">{{ member.roles.join(', ') || '—' }}</span>
-                            <select
+                            <FormSelect
                                 v-else
-                                :value="member.roles[0] ?? ''"
-                                class="rounded-md border border-input bg-background px-2 py-1 text-sm"
+                                class="h-8 w-40"
+                                :model-value="member.roles[0] ?? ''"
                                 @change="changeRole(member, $event)"
                             >
                                 <option v-for="r in assignableRoles" :key="r" :value="r">{{ r }}</option>
-                            </select>
+                            </FormSelect>
                         </td>
                         <td class="px-4 py-3">
-                            <button
+                            <Button
                                 v-if="!member.is_owner"
-                                type="button"
-                                class="text-sm text-destructive underline-offset-4 hover:underline"
+                                variant="ghost"
+                                size="sm"
+                                class="text-destructive"
                                 @click="removeMember(member)"
                             >
                                 Retirer
-                            </button>
+                            </Button>
                         </td>
                     </tr>
                 </tbody>

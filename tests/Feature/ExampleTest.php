@@ -2,17 +2,17 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class ExampleTest extends TestCase
 {
-    use RefreshDatabase;
-
-    public function test_returns_a_successful_response()
+    /**
+     * La racine publique redirige vers la connexion.
+     */
+    public function test_home_redirects_to_login(): void
     {
-        $response = $this->get(route('home'));
+        $response = $this->get('/');
 
-        $response->assertOk();
+        $response->assertRedirect('/login');
     }
 }

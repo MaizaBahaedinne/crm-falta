@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
+import FormField from '@/components/FormField.vue';
+import FormModal from '@/components/FormModal.vue';
+import FormSelect from '@/components/FormSelect.vue';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
 
 defineOptions({
     layout: {
@@ -249,65 +255,143 @@ function reserveResource() {
                 </p>
             </div>
             <div class="flex items-center gap-2">
-                <select
+                <FormSelect
                     v-if="can.update && allowedTransitions.length > 0"
-                    class="rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    class="w-48"
                     @change="changeStatus"
                 >
-                    <option value="">Changer le statut…</option>
+                    <option value="">Changer le statut...</option>
                     <option v-for="t in allowedTransitions" :key="t.value" :value="t.value">→ {{ t.label }}</option>
-                </select>
-                <button v-if="can.update" type="button" class="rounded-md border border-input px-4 py-2 text-sm" @click="editing = !editing">
-                    {{ editing ? 'Annuler' : 'Modifier' }}
-                </button>
-                <button v-if="can.delete" type="button" class="rounded-md border border-destructive px-4 py-2 text-sm text-destructive" @click="archiveEvent">
+                </FormSelect>
+                <Button v-if="can.update" variant="outline" @click="editing = true">
+                    Modifier
+                </Button>
+                <Button
+                    v-if="can.delete"
+                    variant="outline"
+                    class="border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    @click="archiveEvent"
+                >
                     Archiver
-                </button>
+                </Button>
             </div>
         </div>
         <p v-if="statusError" class="rounded-md border border-destructive/50 px-3 py-2 text-sm text-destructive">
             {{ statusError }}
         </p>
 
-        <!-- Fiche / édition -->
-        <form
-            v-if="editing"
-            class="grid gap-3 rounded-xl border border-sidebar-border/70 p-4 md:grid-cols-3 dark:border-sidebar-border"
-            @submit.prevent="save"
+        <!-- Modale d'édition -->
+        <FormModal
+            v-model:open="editing"
+            title="Modifier l'événement"
+            description="Mettez à jour les informations de la fiche événement."
+            submit-label="Enregistrer"
+            size="xl"
+            :processing="form.processing"
+            @submit="save"
         >
-            <input v-model="form.title" required placeholder="Titre *" class="rounded-md border border-input bg-background px-3 py-2 text-sm md:col-span-2" />
-            <select v-model="form.client_id" class="rounded-md border border-input bg-background px-3 py-2 text-sm">
-                <option :value="null">Client…</option>
-                <option v-for="c in clients" :key="c.id" :value="c.id">{{ c.name }}</option>
-            </select>
-            <select v-model="form.concept_id" class="rounded-md border border-input bg-background px-3 py-2 text-sm">
-                <option :value="null">Concept…</option>
-                <option v-for="c in concepts" :key="c.id" :value="c.id">{{ c.name }}</option>
-            </select>
-            <input v-model="form.starts_at" type="datetime-local" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.ends_at" type="datetime-local" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.city" placeholder="Ville" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.governorate" placeholder="Gouvernorat" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.venue" placeholder="Lieu" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.address" placeholder="Adresse" class="rounded-md border border-input bg-background px-3 py-2 text-sm md:col-span-2" />
-            <input v-model.number="form.expected_participants" type="number" min="1" placeholder="Participants prévus" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model.number="form.actual_participants" type="number" min="0" placeholder="Participants réels" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model.number="form.estimated_budget" type="number" min="0" step="0.001" placeholder="Budget estimé (TND)" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model.number="form.actual_budget" type="number" min="0" step="0.001" placeholder="Budget réel (TND)" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <select v-model="form.manager_id" class="rounded-md border border-input bg-background px-3 py-2 text-sm">
-                <option :value="null">Chef de projet…</option>
-                <option v-for="m in members" :key="m.id" :value="m.id">{{ m.name }}</option>
-            </select>
-            <textarea v-model="form.notes" rows="2" placeholder="Notes / programme" class="rounded-md border border-input bg-background px-3 py-2 text-sm md:col-span-3" />
-            <div class="md:col-span-3">
-                <button type="submit" :disabled="form.processing" class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
-                    Enregistrer
-                </button>
-                <p v-for="(err, key) in form.errors" :key="key" class="mt-1 text-sm text-destructive">{{ err }}</p>
+            <p class="pt-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Général</p>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <FormField label="Titre" required full :error="form.errors.title">
+                    <Input v-model="form.title" required />
+                </FormField>
+                <FormField label="Client" :error="form.errors.client_id">
+                    <FormSelect v-model="form.client_id">
+                        <option :value="null">—</option>
+                        <option v-for="c in clients" :key="c.id" :value="c.id">{{ c.name }}</option>
+                    </FormSelect>
+                </FormField>
+                <FormField label="Concept" :error="form.errors.concept_id">
+                    <FormSelect v-model="form.concept_id">
+                        <option :value="null">—</option>
+                        <option v-for="c in concepts" :key="c.id" :value="c.id">{{ c.name }}</option>
+                    </FormSelect>
+                </FormField>
+                <FormField label="Type d'événement" full :error="form.errors.event_type">
+                    <Input v-model="form.event_type" placeholder="Séminaire, team building..." />
+                </FormField>
             </div>
-        </form>
 
-        <dl v-else class="grid grid-cols-2 gap-x-6 gap-y-2 rounded-xl border border-sidebar-border/70 p-4 text-sm md:grid-cols-4 dark:border-sidebar-border">
+            <p class="pt-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Dates</p>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <FormField label="Début" :error="form.errors.starts_at">
+                    <Input v-model="form.starts_at" type="datetime-local" />
+                </FormField>
+                <FormField label="Fin" :error="form.errors.ends_at">
+                    <Input v-model="form.ends_at" type="datetime-local" />
+                </FormField>
+            </div>
+
+            <p class="pt-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Lieu</p>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <FormField label="Ville" :error="form.errors.city">
+                    <Input v-model="form.city" />
+                </FormField>
+                <FormField label="Gouvernorat" :error="form.errors.governorate">
+                    <Input v-model="form.governorate" />
+                </FormField>
+                <FormField label="Lieu" :error="form.errors.venue">
+                    <Input v-model="form.venue" placeholder="Hôtel, salle, domaine..." />
+                </FormField>
+                <FormField label="Adresse" :error="form.errors.address">
+                    <Input v-model="form.address" />
+                </FormField>
+            </div>
+
+            <p class="pt-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Organisation</p>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <FormField label="Participants prévus" :error="form.errors.expected_participants">
+                    <Input
+                        type="number"
+                        min="1"
+                        :model-value="form.expected_participants ?? ''"
+                        @update:model-value="form.expected_participants = $event === '' ? null : Number($event)"
+                    />
+                </FormField>
+                <FormField label="Participants réels" :error="form.errors.actual_participants">
+                    <Input
+                        type="number"
+                        min="0"
+                        :model-value="form.actual_participants ?? ''"
+                        @update:model-value="form.actual_participants = $event === '' ? null : Number($event)"
+                    />
+                </FormField>
+                <FormField label="Budget estimé (TND)" :error="form.errors.estimated_budget">
+                    <Input
+                        type="number"
+                        min="0"
+                        step="0.001"
+                        :model-value="form.estimated_budget ?? ''"
+                        @update:model-value="form.estimated_budget = $event === '' ? null : Number($event)"
+                    />
+                </FormField>
+                <FormField label="Budget réel (TND)" :error="form.errors.actual_budget">
+                    <Input
+                        type="number"
+                        min="0"
+                        step="0.001"
+                        :model-value="form.actual_budget ?? ''"
+                        @update:model-value="form.actual_budget = $event === '' ? null : Number($event)"
+                    />
+                </FormField>
+                <FormField label="Chef de projet" full :error="form.errors.manager_id">
+                    <FormSelect v-model="form.manager_id">
+                        <option :value="null">—</option>
+                        <option v-for="m in members" :key="m.id" :value="m.id">{{ m.name }}</option>
+                    </FormSelect>
+                </FormField>
+                <FormField label="Notes / programme" full :error="form.errors.notes">
+                    <textarea
+                        v-model="form.notes"
+                        rows="3"
+                        class="border-input dark:bg-input/30 min-h-20 w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+                    />
+                </FormField>
+            </div>
+        </FormModal>
+
+        <!-- Fiche -->
+        <dl class="grid grid-cols-2 gap-x-6 gap-y-2 rounded-xl border border-sidebar-border/70 p-4 text-sm md:grid-cols-4 dark:border-sidebar-border">
             <div><dt class="text-muted-foreground">Début</dt><dd>{{ event.starts_at?.replace('T', ' ') ?? '—' }}</dd></div>
             <div><dt class="text-muted-foreground">Fin</dt><dd>{{ event.ends_at?.replace('T', ' ') ?? '—' }}</dd></div>
             <div><dt class="text-muted-foreground">Ville</dt><dd>{{ event.city ?? '—' }}</dd></div>
@@ -334,26 +418,25 @@ function reserveResource() {
                             <span class="font-medium">{{ s.user.name }}</span>
                             <span v-if="s.role" class="text-muted-foreground"> — {{ s.role }}</span>
                         </span>
-                        <button
+                        <Button
                             v-if="can.update"
-                            type="button"
-                            class="text-sm text-destructive underline-offset-4 hover:underline"
+                            variant="ghost"
+                            size="sm"
+                            class="text-destructive hover:text-destructive"
                             @click="router.delete(`/events/${event.id}/staff/${s.id}`, { preserveScroll: true })"
                         >
                             Retirer
-                        </button>
+                        </Button>
                     </li>
                     <li v-if="event.staff.length === 0" class="text-sm text-muted-foreground">Aucune affectation.</li>
                 </ul>
-                <form v-if="can.update" class="mt-3 flex flex-wrap gap-2" @submit.prevent="addStaff">
-                    <select v-model="staffForm.user_id" required class="rounded-md border border-input bg-background px-3 py-2 text-sm">
-                        <option :value="null">Collaborateur…</option>
+                <form v-if="can.update" class="mt-3 flex flex-wrap items-center gap-2" @submit.prevent="addStaff">
+                    <FormSelect v-model="staffForm.user_id" required class="h-8 w-44">
+                        <option :value="null">Collaborateur...</option>
                         <option v-for="m in members" :key="m.id" :value="m.id">{{ m.name }}</option>
-                    </select>
-                    <input v-model="staffForm.role" placeholder="Rôle (animateur…)" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-                    <button type="submit" :disabled="staffForm.processing" class="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground disabled:opacity-50">
-                        Affecter
-                    </button>
+                    </FormSelect>
+                    <Input v-model="staffForm.role" placeholder="Rôle (animateur...)" class="h-8 w-40" />
+                    <Button type="submit" size="sm" :disabled="staffForm.processing">Affecter</Button>
                 </form>
             </section>
 
@@ -369,29 +452,26 @@ function reserveResource() {
                     </div>
                     <ul class="space-y-1">
                         <li v-for="item in cl.items" :key="item.id" class="flex items-center gap-2 text-sm">
-                            <input
-                                type="checkbox"
-                                :checked="item.is_done"
+                            <Checkbox
+                                :model-value="item.is_done"
                                 :disabled="!can.update"
-                                @change="toggleItem(cl, item)"
+                                @update:model-value="toggleItem(cl, item)"
                             />
                             <span :class="{ 'text-muted-foreground line-through': item.is_done }">{{ item.label }}</span>
                         </li>
                     </ul>
-                    <form v-if="can.update" class="mt-2 flex gap-2" @submit.prevent="addItem(cl)">
-                        <input
+                    <form v-if="can.update" class="mt-2 flex items-center gap-2" @submit.prevent="addItem(cl)">
+                        <Input
                             v-model="newItems[cl.id]"
-                            placeholder="Nouvelle tâche…"
-                            class="flex-1 rounded-md border border-input bg-background px-3 py-1.5 text-sm"
+                            placeholder="Nouvelle tâche..."
+                            class="h-8 flex-1"
                         />
-                        <button type="submit" class="rounded-md border border-input px-3 py-1.5 text-sm">+</button>
+                        <Button type="submit" variant="outline" size="sm">+</Button>
                     </form>
                 </div>
-                <form v-if="can.update" class="flex gap-2" @submit.prevent="addChecklist">
-                    <input v-model="checklistForm.name" required placeholder="Nouvelle checklist (ex. Logistique)" class="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm" />
-                    <button type="submit" :disabled="checklistForm.processing" class="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground disabled:opacity-50">
-                        Créer
-                    </button>
+                <form v-if="can.update" class="flex items-center gap-2" @submit.prevent="addChecklist">
+                    <Input v-model="checklistForm.name" required placeholder="Nouvelle checklist (ex. Logistique)" class="h-8 flex-1" />
+                    <Button type="submit" size="sm" :disabled="checklistForm.processing">Créer</Button>
                 </form>
             </section>
         </div>
@@ -414,36 +494,43 @@ function reserveResource() {
                         </span>
                         <span class="flex items-center gap-2">
                             <span v-if="p.rating" class="text-amber-500">{{ '★'.repeat(p.rating) }}</span>
-                            <select
+                            <FormSelect
                                 v-else-if="can.update"
-                                class="rounded-md border border-input bg-background px-2 py-1 text-xs"
+                                class="h-7 w-24 text-xs"
                                 @change="rateVendor(p, $event)"
                             >
-                                <option value="">Noter…</option>
+                                <option value="">Noter...</option>
                                 <option v-for="n in 5" :key="n" :value="n">{{ n }} ★</option>
-                            </select>
-                            <button
+                            </FormSelect>
+                            <Button
                                 v-if="can.update"
-                                type="button"
-                                class="text-xs text-destructive underline-offset-4 hover:underline"
+                                variant="ghost"
+                                size="sm"
+                                class="text-destructive hover:text-destructive"
                                 @click="router.delete(`/events/${event.id}/vendors/${p.id}`, { preserveScroll: true })"
                             >
                                 Retirer
-                            </button>
+                            </Button>
                         </span>
                     </li>
                     <li v-if="event.vendors.length === 0" class="text-sm text-muted-foreground">Aucun prestataire.</li>
                 </ul>
-                <form v-if="can.update" class="mt-3 flex flex-wrap gap-2" @submit.prevent="addVendor">
-                    <select v-model="vendorForm.vendor_id" required class="rounded-md border border-input bg-background px-3 py-2 text-sm">
-                        <option :value="null">Prestataire…</option>
+                <form v-if="can.update" class="mt-3 flex flex-wrap items-center gap-2" @submit.prevent="addVendor">
+                    <FormSelect v-model="vendorForm.vendor_id" required class="h-8 w-48">
+                        <option :value="null">Prestataire...</option>
                         <option v-for="v in availableVendors" :key="v.id" :value="v.id">{{ v.name }} ({{ v.type }})</option>
-                    </select>
-                    <input v-model="vendorForm.service" placeholder="Prestation" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-                    <input v-model.number="vendorForm.cost" type="number" min="0" step="0.001" placeholder="Coût (TND)" class="w-32 rounded-md border border-input bg-background px-3 py-2 text-sm" />
-                    <button type="submit" :disabled="vendorForm.processing" class="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground disabled:opacity-50">
-                        Affecter
-                    </button>
+                    </FormSelect>
+                    <Input v-model="vendorForm.service" placeholder="Prestation" class="h-8 w-36" />
+                    <Input
+                        type="number"
+                        min="0"
+                        step="0.001"
+                        placeholder="Coût (TND)"
+                        class="h-8 w-32"
+                        :model-value="vendorForm.cost ?? ''"
+                        @update:model-value="vendorForm.cost = $event === '' ? null : Number($event)"
+                    />
+                    <Button type="submit" size="sm" :disabled="vendorForm.processing">Affecter</Button>
                 </form>
             </section>
 
@@ -461,28 +548,33 @@ function reserveResource() {
                             <span v-if="r.resource.category" class="text-muted-foreground"> ({{ r.resource.category }})</span>
                             <span v-if="r.quantity > 1" class="text-muted-foreground"> × {{ r.quantity }}</span>
                         </span>
-                        <button
+                        <Button
                             v-if="can.update"
-                            type="button"
-                            class="text-sm text-destructive underline-offset-4 hover:underline"
+                            variant="ghost"
+                            size="sm"
+                            class="text-destructive hover:text-destructive"
                             @click="router.delete(`/events/${event.id}/resources/${r.id}`, { preserveScroll: true })"
                         >
                             Libérer
-                        </button>
+                        </Button>
                     </li>
                     <li v-if="event.resources.length === 0" class="text-sm text-muted-foreground">Aucune ressource réservée.</li>
                 </ul>
-                <form v-if="can.update" class="mt-3 flex flex-wrap gap-2" @submit.prevent="reserveResource">
-                    <select v-model="resourceForm.resource_id" required class="rounded-md border border-input bg-background px-3 py-2 text-sm">
-                        <option :value="null">Ressource…</option>
+                <form v-if="can.update" class="mt-3 flex flex-wrap items-center gap-2" @submit.prevent="reserveResource">
+                    <FormSelect v-model="resourceForm.resource_id" required class="h-8 w-48">
+                        <option :value="null">Ressource...</option>
                         <option v-for="r in availableResources" :key="r.id" :value="r.id">
                             {{ r.name }}<template v-if="r.category"> ({{ r.category }})</template>
                         </option>
-                    </select>
-                    <input v-model.number="resourceForm.quantity" type="number" min="1" class="w-20 rounded-md border border-input bg-background px-3 py-2 text-sm" />
-                    <button type="submit" :disabled="resourceForm.processing" class="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground disabled:opacity-50">
-                        Réserver
-                    </button>
+                    </FormSelect>
+                    <Input
+                        type="number"
+                        min="1"
+                        class="h-8 w-20"
+                        :model-value="resourceForm.quantity"
+                        @update:model-value="resourceForm.quantity = Number($event)"
+                    />
+                    <Button type="submit" size="sm" :disabled="resourceForm.processing">Réserver</Button>
                 </form>
                 <p v-if="resourceForm.errors.resource_id" class="mt-2 text-sm text-destructive">
                     {{ resourceForm.errors.resource_id }}

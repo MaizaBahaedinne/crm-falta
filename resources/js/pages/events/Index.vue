@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
+import FormField from '@/components/FormField.vue';
+import FormModal from '@/components/FormModal.vue';
+import FormSelect from '@/components/FormSelect.vue';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
 defineOptions({
     layout: {
@@ -112,13 +118,21 @@ const form = useForm({
     starts_at: '',
     ends_at: '',
     city: '',
+    governorate: '',
+    venue: '',
     expected_participants: null as number | null,
     estimated_budget: null as number | null,
     manager_id: null as number | null,
 });
 
 function submit() {
-    form.post('/events', { preserveScroll: true });
+    form.post('/events', {
+        preserveScroll: true,
+        onSuccess: () => {
+            form.reset();
+            showCreate.value = false;
+        },
+    });
 }
 </script>
 
@@ -127,64 +141,106 @@ function submit() {
 
     <div class="flex h-full flex-1 flex-col gap-4 p-4">
         <div class="flex flex-wrap items-center gap-3">
-            <select v-model="status" class="rounded-md border border-input bg-background px-3 py-2 text-sm">
+            <FormSelect v-model="status" class="w-48">
                 <option value="">Tous les statuts</option>
                 <option v-for="s in statuses" :key="s.value" :value="s.value">{{ s.label }}</option>
-            </select>
-            <input v-model="city" placeholder="Ville…" class="w-40 rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <select v-model="managerId" class="rounded-md border border-input bg-background px-3 py-2 text-sm">
+            </FormSelect>
+            <Input v-model="city" placeholder="Ville..." class="w-40" />
+            <FormSelect v-model="managerId" class="w-56">
                 <option value="">Tous les chefs de projet</option>
                 <option v-for="m in members" :key="m.id" :value="String(m.id)">{{ m.name }}</option>
-            </select>
+            </FormSelect>
             <div class="ml-auto flex gap-2">
-                <button
-                    type="button"
-                    class="rounded-md border border-input px-4 py-2 text-sm"
+                <Button
+                    variant="outline"
                     @click="view = view === 'list' ? 'calendar' : 'list'; reload()"
                 >
                     {{ view === 'list' ? 'Vue calendrier' : 'Vue liste' }}
-                </button>
-                <button
-                    v-if="can.create"
-                    type="button"
-                    class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-                    @click="showCreate = !showCreate"
-                >
-                    Nouvel événement
-                </button>
+                </Button>
+                <Button v-if="can.create" @click="showCreate = true">Nouvel événement</Button>
             </div>
         </div>
 
-        <form
-            v-if="showCreate"
-            class="grid gap-3 rounded-xl border border-sidebar-border/70 p-4 md:grid-cols-3 dark:border-sidebar-border"
-            @submit.prevent="submit"
+        <FormModal
+            v-model:open="showCreate"
+            title="Nouvel événement"
+            description="Seul le titre est obligatoire — les autres informations pourront être complétées plus tard."
+            submit-label="Créer l'événement"
+            :processing="form.processing"
+            @submit="submit"
         >
-            <input v-model="form.title" required placeholder="Titre *" class="rounded-md border border-input bg-background px-3 py-2 text-sm md:col-span-2" />
-            <select v-model="form.client_id" class="rounded-md border border-input bg-background px-3 py-2 text-sm">
-                <option :value="null">Client…</option>
-                <option v-for="c in clients" :key="c.id" :value="c.id">{{ c.name }}</option>
-            </select>
-            <select v-model="form.concept_id" class="rounded-md border border-input bg-background px-3 py-2 text-sm">
-                <option :value="null">Concept…</option>
-                <option v-for="c in concepts" :key="c.id" :value="c.id">{{ c.name }}</option>
-            </select>
-            <input v-model="form.starts_at" type="datetime-local" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.ends_at" type="datetime-local" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.city" placeholder="Ville" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model.number="form.expected_participants" type="number" min="1" placeholder="Participants prévus" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <select v-model="form.manager_id" class="rounded-md border border-input bg-background px-3 py-2 text-sm">
-                <option :value="null">Chef de projet…</option>
-                <option v-for="m in members" :key="m.id" :value="m.id">{{ m.name }}</option>
-            </select>
-            <div class="md:col-span-3">
-                <button type="submit" :disabled="form.processing" class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
-                    Créer
-                </button>
-                <p v-if="form.errors.title" class="mt-1 text-sm text-destructive">{{ form.errors.title }}</p>
-                <p v-if="form.errors.ends_at" class="mt-1 text-sm text-destructive">{{ form.errors.ends_at }}</p>
+            <p class="pt-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Général</p>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <FormField label="Titre" required full :error="form.errors.title">
+                    <Input v-model="form.title" required />
+                </FormField>
+                <FormField label="Client" :error="form.errors.client_id">
+                    <FormSelect v-model="form.client_id">
+                        <option :value="null">—</option>
+                        <option v-for="c in clients" :key="c.id" :value="c.id">{{ c.name }}</option>
+                    </FormSelect>
+                </FormField>
+                <FormField label="Concept" :error="form.errors.concept_id">
+                    <FormSelect v-model="form.concept_id">
+                        <option :value="null">—</option>
+                        <option v-for="c in concepts" :key="c.id" :value="c.id">{{ c.name }}</option>
+                    </FormSelect>
+                </FormField>
+                <FormField label="Type d'événement" full :error="form.errors.event_type">
+                    <Input v-model="form.event_type" placeholder="Séminaire, team building..." />
+                </FormField>
             </div>
-        </form>
+
+            <p class="pt-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Dates</p>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <FormField label="Début" :error="form.errors.starts_at">
+                    <Input v-model="form.starts_at" type="datetime-local" />
+                </FormField>
+                <FormField label="Fin" :error="form.errors.ends_at">
+                    <Input v-model="form.ends_at" type="datetime-local" />
+                </FormField>
+            </div>
+
+            <p class="pt-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Lieu</p>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <FormField label="Ville" :error="form.errors.city">
+                    <Input v-model="form.city" />
+                </FormField>
+                <FormField label="Gouvernorat" :error="form.errors.governorate">
+                    <Input v-model="form.governorate" />
+                </FormField>
+                <FormField label="Lieu" full :error="form.errors.venue">
+                    <Input v-model="form.venue" placeholder="Hôtel, salle, domaine..." />
+                </FormField>
+            </div>
+
+            <p class="pt-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Organisation</p>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <FormField label="Participants prévus" :error="form.errors.expected_participants">
+                    <Input
+                        type="number"
+                        min="1"
+                        :model-value="form.expected_participants ?? ''"
+                        @update:model-value="form.expected_participants = $event === '' ? null : Number($event)"
+                    />
+                </FormField>
+                <FormField label="Budget estimé (TND)" :error="form.errors.estimated_budget">
+                    <Input
+                        type="number"
+                        min="0"
+                        step="0.001"
+                        :model-value="form.estimated_budget ?? ''"
+                        @update:model-value="form.estimated_budget = $event === '' ? null : Number($event)"
+                    />
+                </FormField>
+                <FormField label="Chef de projet" full :error="form.errors.manager_id">
+                    <FormSelect v-model="form.manager_id">
+                        <option :value="null">—</option>
+                        <option v-for="m in members" :key="m.id" :value="m.id">{{ m.name }}</option>
+                    </FormSelect>
+                </FormField>
+            </div>
+        </FormModal>
 
         <!-- Vue liste -->
         <div v-if="view === 'list'" class="overflow-x-auto rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
@@ -212,7 +268,11 @@ function submit() {
                         <td class="px-4 py-3 text-muted-foreground">{{ e.city ?? '—' }}</td>
                         <td class="px-4 py-3 text-muted-foreground">{{ e.expected_participants ?? '—' }}</td>
                         <td class="px-4 py-3 text-muted-foreground">{{ e.manager ?? '—' }}</td>
-                        <td class="px-4 py-3">{{ e.status_label }}</td>
+                        <td class="px-4 py-3">
+                            <Badge :variant="e.status === 'annule' ? 'destructive' : 'secondary'">
+                                {{ e.status_label }}
+                            </Badge>
+                        </td>
                     </tr>
                     <tr v-if="events.data.length === 0">
                         <td colspan="8" class="px-4 py-8 text-center text-muted-foreground">Aucun événement.</td>
@@ -224,9 +284,9 @@ function submit() {
         <!-- Vue calendrier -->
         <div v-else class="rounded-xl border border-sidebar-border/70 p-4 dark:border-sidebar-border">
             <div class="mb-3 flex items-center justify-between">
-                <button type="button" class="rounded-md border border-input px-3 py-1 text-sm" @click="changeMonth(-1)">←</button>
+                <Button variant="outline" size="sm" @click="changeMonth(-1)">←</Button>
                 <span class="font-semibold">{{ month }}</span>
-                <button type="button" class="rounded-md border border-input px-3 py-1 text-sm" @click="changeMonth(1)">→</button>
+                <Button variant="outline" size="sm" @click="changeMonth(1)">→</Button>
             </div>
             <div class="grid grid-cols-7 gap-1 text-center text-xs text-muted-foreground">
                 <span v-for="d in ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim']" :key="d" class="py-1">{{ d }}</span>

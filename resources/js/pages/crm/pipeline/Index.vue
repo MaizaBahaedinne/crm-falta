@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
+import FormField from '@/components/FormField.vue';
+import FormModal from '@/components/FormModal.vue';
+import FormSelect from '@/components/FormSelect.vue';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
 defineOptions({
     layout: {
@@ -53,11 +58,11 @@ function submit() {
     });
 }
 
-function moveTo(card: OpportunityCard, event: Event) {
-    const stageId = Number((event.target as HTMLSelectElement).value);
+function moveTo(card: OpportunityCard, value: string | number | null | undefined) {
+    if (value == null) return;
     router.patch(
         `/crm/opportunities/${card.id}/move`,
-        { stage_id: stageId },
+        { stage_id: Number(value) },
         { preserveScroll: true },
     );
 }
@@ -83,32 +88,44 @@ function stageTotal(stage: Stage): string {
     <div class="flex h-full flex-1 flex-col gap-4 p-4">
         <div class="flex items-center gap-3">
             <h1 class="text-xl font-semibold">{{ pipeline.name }}</h1>
-            <button
-                v-if="can.create"
-                type="button"
-                class="ml-auto rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-                @click="showCreate = !showCreate"
-            >
+            <Button v-if="can.create" class="ml-auto" @click="showCreate = true">
                 Nouvelle opportunité
-            </button>
+            </Button>
         </div>
 
-        <form
-            v-if="showCreate"
-            class="grid gap-3 rounded-xl border border-sidebar-border/70 p-4 md:grid-cols-5 dark:border-sidebar-border"
-            @submit.prevent="submit"
+        <FormModal
+            v-model:open="showCreate"
+            title="Nouvelle opportunité"
+            description="L'opportunité démarre dans la première colonne du pipeline."
+            submit-label="Créer l'opportunité"
+            size="sm"
+            :processing="form.processing"
+            @submit="submit"
         >
-            <input v-model="form.title" required placeholder="Titre *" class="rounded-md border border-input bg-background px-3 py-2 text-sm md:col-span-2" />
-            <select v-model="form.client_id" class="rounded-md border border-input bg-background px-3 py-2 text-sm">
-                <option :value="null">Client…</option>
-                <option v-for="c in clients" :key="c.id" :value="c.id">{{ c.name }}</option>
-            </select>
-            <input v-model.number="form.amount" type="number" min="0" step="0.001" placeholder="Montant (TND)" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <button type="submit" :disabled="form.processing" class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
-                Créer
-            </button>
-            <p v-if="form.errors.title" class="text-sm text-destructive md:col-span-5">{{ form.errors.title }}</p>
-        </form>
+            <div class="grid gap-4">
+                <FormField label="Titre" required :error="form.errors.title">
+                    <Input v-model="form.title" required />
+                </FormField>
+                <FormField label="Client" :error="form.errors.client_id">
+                    <FormSelect v-model="form.client_id">
+                        <option :value="null">—</option>
+                        <option v-for="c in clients" :key="c.id" :value="c.id">{{ c.name }}</option>
+                    </FormSelect>
+                </FormField>
+                <FormField label="Montant (TND)" :error="form.errors.amount">
+                    <Input
+                        type="number"
+                        min="0"
+                        step="0.001"
+                        :model-value="form.amount ?? ''"
+                        @update:model-value="form.amount = $event === '' ? null : Number($event)"
+                    />
+                </FormField>
+                <FormField label="Échéance" :error="form.errors.expected_close_date">
+                    <Input v-model="form.expected_close_date" type="date" />
+                </FormField>
+            </div>
+        </FormModal>
 
         <div class="flex flex-1 gap-3 overflow-x-auto pb-2">
             <div
@@ -135,15 +152,16 @@ function stageTotal(stage: Stage): string {
                     >
                         <div class="flex items-start justify-between gap-1">
                             <span class="font-medium">{{ card.title }}</span>
-                            <button
+                            <Button
                                 v-if="can.delete"
-                                type="button"
-                                class="text-xs text-muted-foreground hover:text-destructive"
+                                variant="ghost"
+                                size="sm"
+                                class="h-6 px-1.5 text-xs text-muted-foreground hover:text-destructive"
                                 title="Supprimer"
                                 @click="removeCard(card)"
                             >
                                 ✕
-                            </button>
+                            </Button>
                         </div>
                         <div v-if="card.client" class="text-muted-foreground">{{ card.client }}</div>
                         <div v-if="card.amount" class="mt-1 font-medium">
@@ -152,14 +170,14 @@ function stageTotal(stage: Stage): string {
                         <div v-if="card.expected_close_date" class="text-xs text-muted-foreground">
                             Échéance : {{ card.expected_close_date }}
                         </div>
-                        <select
+                        <FormSelect
                             v-if="can.move"
-                            class="mt-2 w-full rounded-md border border-input bg-background px-2 py-1 text-xs"
-                            :value="stage.id"
-                            @change="moveTo(card, $event)"
+                            :model-value="stage.id"
+                            class="mt-2 h-8 text-xs"
+                            @update:model-value="moveTo(card, $event)"
                         >
                             <option v-for="s in stages" :key="s.id" :value="s.id">{{ s.name }}</option>
-                        </select>
+                        </FormSelect>
                     </div>
                     <p v-if="stage.opportunities.length === 0" class="py-4 text-center text-xs text-muted-foreground">
                         Vide

@@ -2,14 +2,15 @@
 
 use App\Core\Security\Http\Controllers\TeamController;
 use App\Core\Tenancy\Http\Controllers\SwitchTenantController;
+use App\Http\Controllers\DashboardController;
 use Illuminate\Support\Facades\Route;
 
-Route::inertia('/', 'Welcome')->name('home');
+Route::redirect('/', '/login')->name('home');
 
 // Routes métier : toujours derrière le middleware "tenant"
 // (résolution serveur du tenant courant + scoping des permissions).
 Route::middleware(['auth', 'verified', 'tenant'])->group(function () {
-    Route::inertia('dashboard', 'Dashboard')->name('dashboard');
+    Route::get('dashboard', DashboardController::class)->name('dashboard');
 
     // Équipe de l'agence (users.manage)
     Route::get('team', [TeamController::class, 'index'])->name('team.index');

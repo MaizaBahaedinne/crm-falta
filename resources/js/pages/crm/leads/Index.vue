@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
+import FormField from '@/components/FormField.vue';
+import FormModal from '@/components/FormModal.vue';
+import FormSelect from '@/components/FormSelect.vue';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
 defineOptions({
     layout: {
@@ -84,9 +90,9 @@ function convertLead(lead: LeadRow) {
     }
 }
 
-function updateStatus(lead: LeadRow, event: Event) {
-    const value = (event.target as HTMLSelectElement).value;
-    router.put(`/crm/leads/${lead.id}`, { name: lead.name, status: value }, { preserveScroll: true });
+function updateStatus(lead: LeadRow, value: string | number | null | undefined) {
+    if (value == null) return;
+    router.put(`/crm/leads/${lead.id}`, { name: lead.name, status: String(value) }, { preserveScroll: true });
 }
 
 const statusLabels: Record<string, string> = {
@@ -103,51 +109,81 @@ const statusLabels: Record<string, string> = {
 
     <div class="flex h-full flex-1 flex-col gap-4 p-4">
         <div class="flex flex-wrap items-center gap-3">
-            <input
-                v-model="q"
-                type="search"
-                placeholder="Rechercher…"
-                class="w-72 rounded-md border border-input bg-background px-3 py-2 text-sm"
-            />
-            <select v-model="status" class="rounded-md border border-input bg-background px-3 py-2 text-sm">
+            <Input v-model="q" type="search" placeholder="Rechercher..." class="w-72" />
+            <FormSelect v-model="status" class="w-44">
                 <option value="">Tous les statuts</option>
                 <option v-for="(label, key) in statusLabels" :key="key" :value="key">{{ label }}</option>
-            </select>
-            <button
-                v-if="can.create"
-                type="button"
-                class="ml-auto rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-                @click="showCreate = !showCreate"
-            >
+            </FormSelect>
+            <Button v-if="can.create" class="ml-auto" @click="showCreate = true">
                 Nouveau prospect
-            </button>
+            </Button>
         </div>
 
-        <form
-            v-if="showCreate"
-            class="grid gap-3 rounded-xl border border-sidebar-border/70 p-4 md:grid-cols-3 dark:border-sidebar-border"
-            @submit.prevent="submit"
+        <FormModal
+            v-model:open="showCreate"
+            title="Nouveau prospect"
+            description="Demande entrante à qualifier — seul le nom est obligatoire."
+            submit-label="Créer le prospect"
+            :processing="form.processing"
+            @submit="submit"
         >
-            <input v-model="form.name" required placeholder="Nom *" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.company" placeholder="Entreprise" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.email" type="email" placeholder="Email" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.phone" placeholder="Téléphone" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <select v-model="form.lead_source_id" class="rounded-md border border-input bg-background px-3 py-2 text-sm">
-                <option :value="null">Source…</option>
-                <option v-for="s in leadSources" :key="s.id" :value="s.id">{{ s.name }}</option>
-            </select>
-            <input v-model="form.event_type" placeholder="Type d'événement souhaité" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.desired_date" type="date" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.city" placeholder="Ville" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model.number="form.participants" type="number" min="1" placeholder="Participants" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model.number="form.budget_estimate" type="number" min="0" step="0.001" placeholder="Budget estimé (TND)" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <div class="md:col-span-3">
-                <button type="submit" :disabled="form.processing" class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
-                    Créer
-                </button>
-                <p v-if="form.errors.name" class="mt-1 text-sm text-destructive">{{ form.errors.name }}</p>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <FormField label="Nom" required :error="form.errors.name">
+                    <Input v-model="form.name" required />
+                </FormField>
+                <FormField label="Entreprise" :error="form.errors.company">
+                    <Input v-model="form.company" />
+                </FormField>
+                <FormField label="Email" :error="form.errors.email">
+                    <Input v-model="form.email" type="email" />
+                </FormField>
+                <FormField label="Téléphone" :error="form.errors.phone">
+                    <Input v-model="form.phone" />
+                </FormField>
+                <FormField label="Source d'acquisition" full :error="form.errors.lead_source_id">
+                    <FormSelect v-model="form.lead_source_id">
+                        <option :value="null">—</option>
+                        <option v-for="s in leadSources" :key="s.id" :value="s.id">{{ s.name }}</option>
+                    </FormSelect>
+                </FormField>
             </div>
-        </form>
+
+            <p class="pt-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Événement souhaité</p>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <FormField label="Type d'événement" :error="form.errors.event_type">
+                    <Input v-model="form.event_type" />
+                </FormField>
+                <FormField label="Date souhaitée" :error="form.errors.desired_date">
+                    <Input v-model="form.desired_date" type="date" />
+                </FormField>
+                <FormField label="Ville" :error="form.errors.city">
+                    <Input v-model="form.city" />
+                </FormField>
+                <FormField label="Participants" :error="form.errors.participants">
+                    <Input
+                        type="number"
+                        min="1"
+                        :model-value="form.participants ?? ''"
+                        @update:model-value="form.participants = $event === '' ? null : Number($event)"
+                    />
+                </FormField>
+                <FormField label="Budget estimé (TND)" :error="form.errors.budget_estimate">
+                    <Input
+                        type="number"
+                        min="0"
+                        step="0.001"
+                        :model-value="form.budget_estimate ?? ''"
+                        @update:model-value="form.budget_estimate = $event === '' ? null : Number($event)"
+                    />
+                </FormField>
+                <FormField label="Notes" full :error="form.errors.notes">
+                    <textarea
+                        v-model="form.notes"
+                        class="border-input dark:bg-input/30 min-h-20 w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+                    />
+                </FormField>
+            </div>
+        </FormModal>
 
         <div class="overflow-x-auto rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
             <table class="w-full text-left text-sm">
@@ -167,7 +203,7 @@ const statusLabels: Record<string, string> = {
                     <tr
                         v-for="lead in leads.data"
                         :key="lead.id"
-                        class="border-b border-sidebar-border/40 last:border-0"
+                        class="border-b border-sidebar-border/40 last:border-0 hover:bg-muted/40"
                     >
                         <td class="px-4 py-3 font-medium">{{ lead.name }}</td>
                         <td class="px-4 py-3 text-muted-foreground">{{ lead.company ?? '—' }}</td>
@@ -178,27 +214,27 @@ const statusLabels: Record<string, string> = {
                             {{ lead.budget_estimate ? lead.budget_estimate + ' TND' : '—' }}
                         </td>
                         <td class="px-4 py-3">
-                            <span v-if="lead.status === 'converted'" class="text-green-600 dark:text-green-400">Converti</span>
-                            <select
+                            <Badge v-if="lead.status === 'converted'" variant="default">Converti</Badge>
+                            <FormSelect
                                 v-else
-                                :value="lead.status"
-                                class="rounded-md border border-input bg-background px-2 py-1 text-sm"
-                                @change="updateStatus(lead, $event)"
+                                :model-value="lead.status"
+                                class="h-8 w-36"
+                                @update:model-value="updateStatus(lead, $event)"
                             >
                                 <option v-for="(label, key) in statusLabels" :key="key" :value="key" :disabled="key === 'converted'">
                                     {{ label }}
                                 </option>
-                            </select>
+                            </FormSelect>
                         </td>
                         <td class="px-4 py-3">
-                            <button
+                            <Button
                                 v-if="can.convert && lead.status !== 'converted'"
-                                type="button"
-                                class="text-sm underline underline-offset-4"
+                                variant="outline"
+                                size="sm"
                                 @click="convertLead(lead)"
                             >
                                 Convertir
-                            </button>
+                            </Button>
                         </td>
                     </tr>
                     <tr v-if="leads.data.length === 0">

@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
+import FormField from '@/components/FormField.vue';
+import FormModal from '@/components/FormModal.vue';
+import FormSelect from '@/components/FormSelect.vue';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
 defineOptions({
     layout: {
@@ -78,63 +84,83 @@ function markPaid(expense: ExpenseRow) {
 
     <div class="flex h-full flex-1 flex-col gap-4 p-4">
         <div class="flex items-center gap-3">
-            <select v-model="status" class="rounded-md border border-input bg-background px-3 py-2 text-sm" @change="filterBy">
+            <FormSelect v-model="status" class="w-44" @change="filterBy">
                 <option value="">Toutes</option>
                 <option value="committed">Engagées</option>
                 <option value="paid">Payées</option>
-            </select>
-            <button
-                v-if="can.manage"
-                type="button"
-                class="ml-auto rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-                @click="showCreate = !showCreate"
-            >
-                Nouvelle dépense
-            </button>
+            </FormSelect>
+            <Button v-if="can.manage" class="ml-auto" @click="showCreate = true">Nouvelle dépense</Button>
         </div>
 
-        <form
-            v-if="showCreate"
-            class="grid gap-3 rounded-xl border border-sidebar-border/70 p-4 md:grid-cols-4 dark:border-sidebar-border"
-            @submit.prevent="submit"
+        <FormModal
+            v-model:open="showCreate"
+            title="Nouvelle dépense"
+            description="Dépense engagée ou payée, liée ou non à un événement."
+            submit-label="Enregistrer la dépense"
+            :processing="form.processing"
+            @submit="submit"
         >
-            <input v-model="form.label" required placeholder="Libellé *" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.category" placeholder="Catégorie" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model.number="form.amount" type="number" step="0.001" min="0.001" required placeholder="Montant *" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <select v-model="form.currency" class="rounded-md border border-input bg-background px-3 py-2 text-sm">
-                <option value="TND">TND</option>
-                <option value="EUR">EUR</option>
-                <option value="USD">USD</option>
-            </select>
-            <input
-                v-if="form.currency !== 'TND'"
-                v-model.number="form.exchange_rate"
-                type="number"
-                step="0.000001"
-                min="0"
-                placeholder="Taux vers TND *"
-                class="rounded-md border border-input bg-background px-3 py-2 text-sm"
-            />
-            <select v-model="form.status" class="rounded-md border border-input bg-background px-3 py-2 text-sm">
-                <option value="committed">Engagée</option>
-                <option value="paid">Payée</option>
-            </select>
-            <select v-model="form.event_id" class="rounded-md border border-input bg-background px-3 py-2 text-sm">
-                <option :value="null">Événement…</option>
-                <option v-for="e in events" :key="e.id" :value="e.id">{{ e.reference }} — {{ e.title }}</option>
-            </select>
-            <select v-model="form.vendor_id" class="rounded-md border border-input bg-background px-3 py-2 text-sm">
-                <option :value="null">Prestataire…</option>
-                <option v-for="v in vendors" :key="v.id" :value="v.id">{{ v.name }}</option>
-            </select>
-            <input v-model="form.spent_at" type="date" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <div class="md:col-span-4">
-                <button type="submit" :disabled="form.processing" class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
-                    Enregistrer
-                </button>
-                <p v-for="(err, key) in form.errors" :key="key" class="mt-1 text-sm text-destructive">{{ err }}</p>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <FormField label="Libellé" required :error="form.errors.label">
+                    <Input v-model="form.label" required />
+                </FormField>
+                <FormField label="Catégorie" :error="form.errors.category">
+                    <Input v-model="form.category" />
+                </FormField>
+                <FormField label="Montant" required :error="form.errors.amount">
+                    <Input
+                        type="number"
+                        step="0.001"
+                        min="0.001"
+                        required
+                        :model-value="form.amount ?? ''"
+                        @update:model-value="form.amount = $event === '' ? null : Number($event)"
+                    />
+                </FormField>
+                <FormField label="Devise" :error="form.errors.currency">
+                    <FormSelect v-model="form.currency">
+                        <option value="TND">TND</option>
+                        <option value="EUR">EUR</option>
+                        <option value="USD">USD</option>
+                    </FormSelect>
+                </FormField>
+                <FormField
+                    v-if="form.currency !== 'TND'"
+                    label="Taux vers TND"
+                    required
+                    :error="form.errors.exchange_rate"
+                >
+                    <Input
+                        type="number"
+                        step="0.000001"
+                        min="0"
+                        :model-value="form.exchange_rate ?? ''"
+                        @update:model-value="form.exchange_rate = $event === '' ? null : Number($event)"
+                    />
+                </FormField>
+                <FormField label="Statut" :error="form.errors.status">
+                    <FormSelect v-model="form.status">
+                        <option value="committed">Engagée</option>
+                        <option value="paid">Payée</option>
+                    </FormSelect>
+                </FormField>
+                <FormField label="Événement" :error="form.errors.event_id">
+                    <FormSelect v-model="form.event_id">
+                        <option :value="null">—</option>
+                        <option v-for="e in events" :key="e.id" :value="e.id">{{ e.reference }} — {{ e.title }}</option>
+                    </FormSelect>
+                </FormField>
+                <FormField label="Prestataire" :error="form.errors.vendor_id">
+                    <FormSelect v-model="form.vendor_id">
+                        <option :value="null">—</option>
+                        <option v-for="v in vendors" :key="v.id" :value="v.id">{{ v.name }}</option>
+                    </FormSelect>
+                </FormField>
+                <FormField label="Date de la dépense" :error="form.errors.spent_at">
+                    <Input v-model="form.spent_at" type="date" />
+                </FormField>
             </div>
-        </form>
+        </FormModal>
 
         <div class="overflow-x-auto rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
             <table class="w-full text-left text-sm">
@@ -157,19 +183,19 @@ function markPaid(expense: ExpenseRow) {
                         <td class="px-4 py-3 text-muted-foreground">{{ exp.vendor ?? '—' }}</td>
                         <td class="px-4 py-3 text-right">{{ Number(exp.amount).toLocaleString('fr-TN', { minimumFractionDigits: 3 }) }} {{ exp.currency }}</td>
                         <td class="px-4 py-3">
-                            <span :class="exp.status === 'paid' ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400'">
+                            <Badge :variant="exp.status === 'paid' ? 'default' : 'secondary'">
                                 {{ exp.status === 'paid' ? 'Payée' : 'Engagée' }}
-                            </span>
+                            </Badge>
                         </td>
                         <td v-if="can.manage" class="px-4 py-3">
-                            <button
+                            <Button
                                 v-if="exp.status === 'committed'"
-                                type="button"
-                                class="text-sm underline underline-offset-4"
+                                variant="outline"
+                                size="sm"
                                 @click="markPaid(exp)"
                             >
                                 Marquer payée
-                            </button>
+                            </Button>
                         </td>
                     </tr>
                     <tr v-if="expenses.data.length === 0">

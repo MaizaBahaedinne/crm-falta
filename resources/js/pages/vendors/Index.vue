@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+import FormField from '@/components/FormField.vue';
+import FormModal from '@/components/FormModal.vue';
+import FormSelect from '@/components/FormSelect.vue';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
 
 defineOptions({
     layout: {
@@ -42,6 +49,13 @@ const form = useForm({
     is_active: true,
 });
 
+function startCreate() {
+    editingId.value = null;
+    form.reset();
+    form.clearErrors();
+    showForm.value = true;
+}
+
 function startEdit(vendor: VendorRow) {
     editingId.value = vendor.id;
     showForm.value = true;
@@ -79,6 +93,8 @@ const typeLabels: Record<string, string> = {
     fournisseur: 'Fournisseur',
     lieu: 'Lieu de réception',
 };
+
+const modalTitle = computed(() => (editingId.value ? 'Modifier le prestataire' : 'Nouveau prestataire'));
 </script>
 
 <template>
@@ -87,39 +103,54 @@ const typeLabels: Record<string, string> = {
     <div class="flex h-full flex-1 flex-col gap-4 p-4">
         <div class="flex items-center">
             <h1 class="text-xl font-semibold">Prestataires</h1>
-            <button
-                v-if="can.manage"
-                type="button"
-                class="ml-auto rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-                @click="showForm = !showForm; editingId = null; form.reset()"
-            >
+            <Button v-if="can.manage" class="ml-auto" @click="startCreate">
                 Nouveau prestataire
-            </button>
+            </Button>
         </div>
 
-        <form
-            v-if="showForm && can.manage"
-            class="grid gap-3 rounded-xl border border-sidebar-border/70 p-4 md:grid-cols-3 dark:border-sidebar-border"
-            @submit.prevent="submit"
+        <FormModal
+            v-model:open="showForm"
+            :title="modalTitle"
+            description="Coordonnées du prestataire — seuls le nom et le type sont obligatoires."
+            :submit-label="editingId ? 'Enregistrer' : 'Ajouter le prestataire'"
+            :processing="form.processing"
+            @submit="submit"
         >
-            <input v-model="form.name" required placeholder="Nom *" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <select v-model="form.type" class="rounded-md border border-input bg-background px-3 py-2 text-sm">
-                <option v-for="t in props.types" :key="t" :value="t">{{ typeLabels[t] ?? t }}</option>
-            </select>
-            <input v-model="form.contact_name" placeholder="Contact" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.email" type="email" placeholder="Email" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.phone" placeholder="Téléphone" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.city" placeholder="Ville" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <label class="flex items-center gap-2 text-sm">
-                <input v-model="form.is_active" type="checkbox" /> Actif
-            </label>
-            <div class="md:col-span-3">
-                <button type="submit" :disabled="form.processing" class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
-                    {{ editingId ? 'Enregistrer' : 'Ajouter' }}
-                </button>
-                <p v-if="form.errors.name" class="mt-1 text-sm text-destructive">{{ form.errors.name }}</p>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <FormField label="Nom" required :error="form.errors.name">
+                    <Input v-model="form.name" required />
+                </FormField>
+                <FormField label="Type" required :error="form.errors.type">
+                    <FormSelect v-model="form.type">
+                        <option v-for="t in props.types" :key="t" :value="t">{{ typeLabels[t] ?? t }}</option>
+                    </FormSelect>
+                </FormField>
             </div>
-        </form>
+
+            <p class="pt-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Coordonnées</p>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <FormField label="Contact" :error="form.errors.contact_name">
+                    <Input v-model="form.contact_name" />
+                </FormField>
+                <FormField label="Email" :error="form.errors.email">
+                    <Input v-model="form.email" type="email" />
+                </FormField>
+                <FormField label="Téléphone" :error="form.errors.phone">
+                    <Input v-model="form.phone" />
+                </FormField>
+                <FormField label="Ville" :error="form.errors.city">
+                    <Input v-model="form.city" />
+                </FormField>
+            </div>
+
+            <label class="flex items-center gap-2 text-sm">
+                <Checkbox
+                    :model-value="form.is_active"
+                    @update:model-value="form.is_active = $event === true"
+                />
+                Actif
+            </label>
+        </FormModal>
 
         <div class="overflow-x-auto rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
             <table class="w-full text-left text-sm">
@@ -130,6 +161,7 @@ const typeLabels: Record<string, string> = {
                         <th class="px-4 py-3 font-medium">Contact</th>
                         <th class="px-4 py-3 font-medium">Ville</th>
                         <th class="px-4 py-3 font-medium">Note</th>
+                        <th class="px-4 py-3 font-medium">Statut</th>
                         <th v-if="can.manage" class="px-4 py-3 font-medium">Actions</th>
                     </tr>
                 </thead>
@@ -154,14 +186,19 @@ const typeLabels: Record<string, string> = {
                             </span>
                             <span v-else class="text-muted-foreground">—</span>
                         </td>
+                        <td class="px-4 py-3">
+                            <Badge :variant="vendor.is_active ? 'default' : 'secondary'">
+                                {{ vendor.is_active ? 'Actif' : 'Inactif' }}
+                            </Badge>
+                        </td>
                         <td v-if="can.manage" class="px-4 py-3">
-                            <button type="button" class="text-sm underline underline-offset-4" @click="startEdit(vendor)">
+                            <Button variant="outline" size="sm" @click="startEdit(vendor)">
                                 Modifier
-                            </button>
+                            </Button>
                         </td>
                     </tr>
                     <tr v-if="props.vendors.length === 0">
-                        <td colspan="6" class="px-4 py-8 text-center text-muted-foreground">Aucun prestataire.</td>
+                        <td colspan="7" class="px-4 py-8 text-center text-muted-foreground">Aucun prestataire.</td>
                     </tr>
                 </tbody>
             </table>

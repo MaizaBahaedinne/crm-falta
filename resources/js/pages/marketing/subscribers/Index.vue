@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
+import FormField from '@/components/FormField.vue';
+import FormModal from '@/components/FormModal.vue';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
 defineOptions({
     layout: {
@@ -38,12 +43,17 @@ watch(q, () => {
     );
 });
 
+const showCreate = ref(false);
+
 const form = useForm({ email: '', name: '' });
 
 function submit() {
     form.post('/marketing/subscribers', {
         preserveScroll: true,
-        onSuccess: () => form.reset(),
+        onSuccess: () => {
+            form.reset();
+            showCreate.value = false;
+        },
     });
 }
 
@@ -63,21 +73,30 @@ function unsubscribe(s: SubscriberRow) {
 
     <div class="flex h-full flex-1 flex-col gap-4 p-4">
         <div class="flex flex-wrap items-center gap-3">
-            <input v-model="q" type="search" placeholder="Rechercher…" class="w-64 rounded-md border border-input bg-background px-3 py-2 text-sm" />
+            <Input v-model="q" type="search" placeholder="Rechercher..." class="w-64" />
             <span class="text-sm text-muted-foreground">{{ stats.active }} actifs / {{ stats.total }}</span>
-            <button type="button" class="ml-auto rounded-md border border-input px-4 py-2 text-sm" @click="syncCrm">
-                Synchroniser depuis le CRM
-            </button>
+            <div class="ml-auto flex gap-2">
+                <Button variant="outline" @click="syncCrm">Synchroniser depuis le CRM</Button>
+                <Button @click="showCreate = true">Ajouter un abonné</Button>
+            </div>
         </div>
 
-        <form class="flex flex-wrap gap-2 rounded-xl border border-sidebar-border/70 p-4 dark:border-sidebar-border" @submit.prevent="submit">
-            <input v-model="form.email" type="email" required placeholder="Email *" class="w-64 rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.name" placeholder="Nom" class="w-48 rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <button type="submit" :disabled="form.processing" class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
-                Ajouter
-            </button>
-            <p v-if="form.errors.email" class="w-full text-sm text-destructive">{{ form.errors.email }}</p>
-        </form>
+        <FormModal
+            v-model:open="showCreate"
+            size="sm"
+            title="Ajouter un abonné"
+            description="Ajout manuel d'un contact à votre audience email."
+            submit-label="Ajouter"
+            :processing="form.processing"
+            @submit="submit"
+        >
+            <FormField label="Email" required :error="form.errors.email">
+                <Input v-model="form.email" type="email" required />
+            </FormField>
+            <FormField label="Nom" :error="form.errors.name">
+                <Input v-model="form.name" />
+            </FormField>
+        </FormModal>
 
         <div class="overflow-x-auto rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
             <table class="w-full text-left text-sm">
@@ -96,14 +115,14 @@ function unsubscribe(s: SubscriberRow) {
                         <td class="px-4 py-3 text-muted-foreground">{{ s.name ?? '—' }}</td>
                         <td class="px-4 py-3 text-muted-foreground">{{ s.source }}</td>
                         <td class="px-4 py-3">
-                            <span :class="s.subscribed ? 'text-green-600 dark:text-green-400' : 'text-destructive'">
+                            <Badge :variant="s.subscribed ? 'default' : 'destructive'">
                                 {{ s.subscribed ? 'Abonné' : 'Désinscrit' }}
-                            </span>
+                            </Badge>
                         </td>
                         <td class="px-4 py-3">
-                            <button v-if="s.subscribed" type="button" class="text-sm underline underline-offset-4" @click="unsubscribe(s)">
+                            <Button v-if="s.subscribed" variant="outline" size="sm" @click="unsubscribe(s)">
                                 Désinscrire
-                            </button>
+                            </Button>
                         </td>
                     </tr>
                     <tr v-if="subscribers.data.length === 0">

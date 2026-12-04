@@ -1,5 +1,11 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
+import FormField from '@/components/FormField.vue';
+import FormModal from '@/components/FormModal.vue';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
 defineOptions({
     layout: {
@@ -25,6 +31,8 @@ defineProps<{
     };
 }>();
 
+const showCreate = ref(false);
+
 const form = useForm({
     name: '',
     owner_name: '',
@@ -34,7 +42,10 @@ const form = useForm({
 function submit() {
     form.post('/saas/tenants', {
         preserveScroll: true,
-        onSuccess: () => form.reset(),
+        onSuccess: () => {
+            form.reset();
+            showCreate.value = false;
+        },
     });
 }
 
@@ -50,43 +61,31 @@ function toggleStatus(tenant: TenantRow) {
 <template>
     <Head title="Agences" />
 
-    <div class="flex h-full flex-1 flex-col gap-6 rounded-xl p-4">
-        <form
-            class="grid gap-3 rounded-xl border border-sidebar-border/70 p-4 md:grid-cols-4 dark:border-sidebar-border"
-            @submit.prevent="submit"
+    <div class="flex h-full flex-1 flex-col gap-4 rounded-xl p-4">
+        <div class="flex items-center">
+            <h1 class="text-xl font-semibold">Agences</h1>
+            <Button class="ml-auto" @click="showCreate = true">Nouvelle agence</Button>
+        </div>
+
+        <FormModal
+            v-model:open="showCreate"
+            size="sm"
+            title="Nouvelle agence"
+            description="Crée l'agence et son compte propriétaire."
+            submit-label="Créer l'agence"
+            :processing="form.processing"
+            @submit="submit"
         >
-            <input
-                v-model="form.name"
-                type="text"
-                placeholder="Nom de l'agence"
-                class="rounded-md border border-input bg-background px-3 py-2 text-sm"
-                required
-            />
-            <input
-                v-model="form.owner_name"
-                type="text"
-                placeholder="Nom du propriétaire"
-                class="rounded-md border border-input bg-background px-3 py-2 text-sm"
-                required
-            />
-            <input
-                v-model="form.owner_email"
-                type="email"
-                placeholder="Email du propriétaire"
-                class="rounded-md border border-input bg-background px-3 py-2 text-sm"
-                required
-            />
-            <button
-                type="submit"
-                :disabled="form.processing"
-                class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
-            >
-                Créer l'agence
-            </button>
-            <p v-if="form.errors.name" class="text-sm text-destructive md:col-span-4">
-                {{ form.errors.name }}
-            </p>
-        </form>
+            <FormField label="Nom de l'agence" required :error="form.errors.name">
+                <Input v-model="form.name" required />
+            </FormField>
+            <FormField label="Nom du propriétaire" required :error="form.errors.owner_name">
+                <Input v-model="form.owner_name" required />
+            </FormField>
+            <FormField label="Email du propriétaire" required :error="form.errors.owner_email">
+                <Input v-model="form.owner_email" type="email" required />
+            </FormField>
+        </FormModal>
 
         <div
             class="overflow-x-auto rounded-xl border border-sidebar-border/70 dark:border-sidebar-border"
@@ -113,30 +112,16 @@ function toggleStatus(tenant: TenantRow) {
                             {{ tenant.slug }}
                         </td>
                         <td class="px-4 py-3">
-                            <span
-                                :class="
-                                    tenant.status === 'active'
-                                        ? 'text-green-600 dark:text-green-400'
-                                        : 'text-destructive'
-                                "
-                            >
+                            <Badge :variant="tenant.status === 'active' ? 'default' : 'destructive'">
                                 {{ tenant.status === 'active' ? 'Active' : 'Suspendue' }}
-                            </span>
+                            </Badge>
                         </td>
                         <td class="px-4 py-3">{{ tenant.users_count }}</td>
                         <td class="px-4 py-3">{{ tenant.created_at ?? '—' }}</td>
                         <td class="px-4 py-3">
-                            <button
-                                type="button"
-                                class="text-sm underline underline-offset-4"
-                                @click="toggleStatus(tenant)"
-                            >
-                                {{
-                                    tenant.status === 'active'
-                                        ? 'Suspendre'
-                                        : 'Réactiver'
-                                }}
-                            </button>
+                            <Button variant="outline" size="sm" @click="toggleStatus(tenant)">
+                                {{ tenant.status === 'active' ? 'Suspendre' : 'Réactiver' }}
+                            </Button>
                         </td>
                     </tr>
                     <tr v-if="tenants.data.length === 0">

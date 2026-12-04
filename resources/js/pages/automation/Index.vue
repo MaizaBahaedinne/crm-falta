@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+import FormField from '@/components/FormField.vue';
+import FormModal from '@/components/FormModal.vue';
+import FormSelect from '@/components/FormSelect.vue';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
 defineOptions({
     layout: {
@@ -80,6 +86,10 @@ const form = useForm({
     },
 });
 
+const actionErrors = computed(() =>
+    Object.entries(form.errors as Record<string, string>).filter(([key]) => key.startsWith('action')),
+);
+
 function submit() {
     form.action.type = actionType.value;
     form.post('/automation/rules', {
@@ -108,75 +118,102 @@ function destroy(rule: RuleRow) {
     <div class="flex h-full flex-1 flex-col gap-4 p-4">
         <div class="flex items-center">
             <h1 class="text-xl font-semibold">Automatisations</h1>
-            <button
-                type="button"
-                class="ml-auto rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-                @click="showCreate = !showCreate"
-            >
-                Nouvelle règle
-            </button>
+            <Button class="ml-auto" @click="showCreate = true">Nouvelle règle</Button>
         </div>
 
-        <form
-            v-if="showCreate"
-            class="flex flex-col gap-3 rounded-xl border border-sidebar-border/70 p-4 dark:border-sidebar-border"
-            @submit.prevent="submit"
+        <FormModal
+            v-model:open="showCreate"
+            size="xl"
+            title="Nouvelle règle"
+            description="Quand le déclencheur survient, l'action est exécutée automatiquement."
+            submit-label="Créer la règle"
+            :processing="form.processing"
+            @submit="submit"
         >
-            <div class="grid gap-3 md:grid-cols-4">
-                <input v-model="form.name" required placeholder="Nom de la règle *" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-                <select v-model="form.trigger" class="rounded-md border border-input bg-background px-3 py-2 text-sm">
-                    <option v-for="t in triggers" :key="t" :value="t">{{ triggerLabels[t] ?? t }}</option>
-                </select>
-                <select v-model="actionType" class="rounded-md border border-input bg-background px-3 py-2 text-sm">
-                    <option value="email">Envoyer un email</option>
-                    <option value="task">Créer une tâche</option>
-                    <option value="notify">Notifier le responsable</option>
-                </select>
-                <input v-model.number="form.delay_minutes" type="number" min="0" placeholder="Délai (minutes)" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            </div>
-
-            <template v-if="actionType === 'email'">
-                <div class="grid gap-3 md:grid-cols-3">
-                    <select v-model="form.action.params.to" class="rounded-md border border-input bg-background px-3 py-2 text-sm">
-                        <option value="client">Au client</option>
-                        <option value="owner">Au responsable interne</option>
-                        <option value="custom">Email fixe…</option>
-                    </select>
-                    <input
-                        v-if="form.action.params.to === 'custom'"
-                        v-model="form.action.params.custom_email"
-                        type="email"
-                        placeholder="email@exemple.tn"
-                        class="rounded-md border border-input bg-background px-3 py-2 text-sm"
+            <p class="pt-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Déclencheur</p>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <FormField label="Nom de la règle" required :error="form.errors.name">
+                    <Input v-model="form.name" required />
+                </FormField>
+                <FormField label="Déclencheur" :error="form.errors.trigger">
+                    <FormSelect v-model="form.trigger">
+                        <option v-for="t in triggers" :key="t" :value="t">{{ triggerLabels[t] ?? t }}</option>
+                    </FormSelect>
+                </FormField>
+                <FormField label="Délai (minutes)" :error="form.errors.delay_minutes">
+                    <Input
+                        type="number"
+                        min="0"
+                        :model-value="form.delay_minutes"
+                        @update:model-value="form.delay_minutes = Number($event)"
                     />
-                    <input v-model="form.action.params.subject" placeholder="Sujet *" class="rounded-md border border-input bg-background px-3 py-2 text-sm md:col-span-2" />
-                </div>
-                <textarea
-                    v-model="form.action.params.body"
-                    rows="3"
-                    :placeholder="'Message * — placeholders : {{name}}, {{reference}}, {{label}}'"
-                    class="rounded-md border border-input bg-background px-3 py-2 text-sm"
-                />
-            </template>
-
-            <template v-else-if="actionType === 'task'">
-                <div class="grid gap-3 md:grid-cols-2">
-                    <input v-model="form.action.params.title" :placeholder="'Titre de la tâche * ({{label}} disponible)'" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-                    <input v-model="form.action.params.due_in_days" type="number" min="0" placeholder="Échéance (jours)" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-                </div>
-            </template>
-
-            <template v-else>
-                <input v-model="form.action.params.message" :placeholder="'Message de notification * ({{label}} disponible)'" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            </template>
-
-            <div>
-                <button type="submit" :disabled="form.processing" class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
-                    Créer la règle
-                </button>
-                <p v-for="(err, key) in form.errors" :key="key" class="mt-1 text-sm text-destructive">{{ err }}</p>
+                </FormField>
             </div>
-        </form>
+
+            <p class="pt-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Action</p>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <FormField label="Type d'action">
+                    <FormSelect
+                        :model-value="actionType"
+                        @update:model-value="actionType = $event as 'email' | 'task' | 'notify'"
+                    >
+                        <option value="email">Envoyer un email</option>
+                        <option value="task">Créer une tâche</option>
+                        <option value="notify">Notifier le responsable</option>
+                    </FormSelect>
+                </FormField>
+
+                <template v-if="actionType === 'email'">
+                    <FormField label="Destinataire">
+                        <FormSelect
+                            :model-value="form.action.params.to"
+                            @update:model-value="form.action.params.to = $event as string"
+                        >
+                            <option value="client">Au client</option>
+                            <option value="owner">Au responsable interne</option>
+                            <option value="custom">Email fixe</option>
+                        </FormSelect>
+                    </FormField>
+                    <FormField v-if="form.action.params.to === 'custom'" label="Email du destinataire">
+                        <Input v-model="form.action.params.custom_email" type="email" placeholder="email@exemple.tn" />
+                    </FormField>
+                    <FormField label="Sujet" required full>
+                        <Input v-model="form.action.params.subject" />
+                    </FormField>
+                    <FormField label="Message" required full>
+                        <textarea
+                            v-model="form.action.params.body"
+                            rows="3"
+                            :placeholder="'Placeholders disponibles : {{name}}, {{reference}}, {{label}}'"
+                            class="border-input dark:bg-input/30 min-h-20 w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+                        />
+                    </FormField>
+                </template>
+
+                <template v-else-if="actionType === 'task'">
+                    <FormField label="Titre de la tâche" required>
+                        <Input
+                            v-model="form.action.params.title"
+                            :placeholder="'{{label}} disponible'"
+                        />
+                    </FormField>
+                    <FormField label="Échéance (jours)">
+                        <Input v-model="form.action.params.due_in_days" type="number" min="0" />
+                    </FormField>
+                </template>
+
+                <template v-else>
+                    <FormField label="Message de notification" required>
+                        <Input
+                            v-model="form.action.params.message"
+                            :placeholder="'{{label}} disponible'"
+                        />
+                    </FormField>
+                </template>
+            </div>
+
+            <p v-for="[key, err] in actionErrors" :key="key" class="text-sm text-destructive">{{ err }}</p>
+        </FormModal>
 
         <!-- Règles -->
         <div class="overflow-x-auto rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
@@ -201,19 +238,18 @@ function destroy(rule: RuleRow) {
                         </td>
                         <td class="px-4 py-3">{{ rule.runs_count }}</td>
                         <td class="px-4 py-3">
-                            <button
-                                type="button"
-                                class="rounded-full px-2 py-0.5 text-xs"
-                                :class="rule.is_active ? 'bg-green-500/15 text-green-600 dark:text-green-400' : 'bg-muted text-muted-foreground'"
+                            <Badge
+                                :variant="rule.is_active ? 'default' : 'secondary'"
+                                class="cursor-pointer"
                                 @click="toggle(rule)"
                             >
                                 {{ rule.is_active ? 'Active' : 'Inactive' }}
-                            </button>
+                            </Badge>
                         </td>
                         <td class="px-4 py-3">
-                            <button type="button" class="text-sm text-destructive underline underline-offset-4" @click="destroy(rule)">
+                            <Button variant="ghost" size="sm" class="text-destructive" @click="destroy(rule)">
                                 Supprimer
-                            </button>
+                            </Button>
                         </td>
                     </tr>
                     <tr v-if="rules.length === 0">

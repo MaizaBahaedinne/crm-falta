@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import FormField from '@/components/FormField.vue';
+import FormModal from '@/components/FormModal.vue';
+import FormSelect from '@/components/FormSelect.vue';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
 defineOptions({
     layout: {
@@ -86,79 +91,129 @@ function submit() {
 
     <div class="flex h-full flex-1 flex-col gap-4 p-4">
         <div class="flex items-center gap-3">
-            <select v-model="status" class="rounded-md border border-input bg-background px-3 py-2 text-sm" @change="filterBy">
+            <FormSelect v-model="status" class="w-48" @change="filterBy">
                 <option value="">Tous les statuts</option>
                 <option v-for="s in statuses" :key="s.value" :value="s.value">{{ s.label }}</option>
-            </select>
-            <button
-                v-if="can.create"
-                type="button"
-                class="ml-auto rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-                @click="showCreate = !showCreate"
-            >
-                Nouveau devis
-            </button>
+            </FormSelect>
+            <Button v-if="can.create" class="ml-auto" @click="showCreate = true">Nouveau devis</Button>
         </div>
 
-        <form
-            v-if="showCreate"
-            class="flex flex-col gap-3 rounded-xl border border-sidebar-border/70 p-4 dark:border-sidebar-border"
-            @submit.prevent="submit"
+        <FormModal
+            v-model:open="showCreate"
+            size="xl"
+            title="Nouveau devis"
+            description="Renseignez les informations générales puis les lignes du devis."
+            submit-label="Créer le devis"
+            :processing="form.processing"
+            @submit="submit"
         >
-            <div class="grid gap-3 md:grid-cols-4">
-                <select v-model="form.client_id" required class="rounded-md border border-input bg-background px-3 py-2 text-sm">
-                    <option :value="null">Client *…</option>
-                    <option v-for="c in clients" :key="c.id" :value="c.id">{{ c.name }}</option>
-                </select>
-                <select v-model="form.event_id" class="rounded-md border border-input bg-background px-3 py-2 text-sm">
-                    <option :value="null">Événement lié…</option>
-                    <option v-for="e in events" :key="e.id" :value="e.id">{{ e.reference }} — {{ e.title }}</option>
-                </select>
-                <select v-model="form.currency" class="rounded-md border border-input bg-background px-3 py-2 text-sm">
-                    <option value="TND">TND</option>
-                    <option value="EUR">EUR</option>
-                    <option value="USD">USD</option>
-                </select>
-                <input
+            <p class="pt-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Informations</p>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <FormField label="Client" required :error="form.errors.client_id">
+                    <FormSelect v-model="form.client_id" required>
+                        <option :value="null">—</option>
+                        <option v-for="c in clients" :key="c.id" :value="c.id">{{ c.name }}</option>
+                    </FormSelect>
+                </FormField>
+                <FormField label="Événement lié" :error="form.errors.event_id">
+                    <FormSelect v-model="form.event_id">
+                        <option :value="null">—</option>
+                        <option v-for="e in events" :key="e.id" :value="e.id">{{ e.reference }} — {{ e.title }}</option>
+                    </FormSelect>
+                </FormField>
+                <FormField label="Devise" :error="form.errors.currency">
+                    <FormSelect v-model="form.currency">
+                        <option value="TND">TND</option>
+                        <option value="EUR">EUR</option>
+                        <option value="USD">USD</option>
+                    </FormSelect>
+                </FormField>
+                <FormField
                     v-if="form.currency !== 'TND'"
-                    v-model.number="form.exchange_rate"
-                    type="number"
-                    step="0.000001"
-                    min="0"
-                    placeholder="Taux vers TND *"
-                    class="rounded-md border border-input bg-background px-3 py-2 text-sm"
-                />
-                <input v-model.number="form.tax_rate" type="number" step="0.01" min="0" max="100" placeholder="TVA %" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-                <input v-model.number="form.discount_amount" type="number" step="0.001" min="0" placeholder="Remise" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-                <input v-model="form.valid_until" type="date" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
+                    label="Taux vers TND"
+                    required
+                    :error="form.errors.exchange_rate"
+                >
+                    <Input
+                        type="number"
+                        step="0.000001"
+                        min="0"
+                        :model-value="form.exchange_rate ?? ''"
+                        @update:model-value="form.exchange_rate = $event === '' ? null : Number($event)"
+                    />
+                </FormField>
+                <FormField label="TVA (%)" :error="form.errors.tax_rate">
+                    <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        max="100"
+                        :model-value="form.tax_rate"
+                        @update:model-value="form.tax_rate = Number($event)"
+                    />
+                </FormField>
+                <FormField label="Remise" :error="form.errors.discount_amount">
+                    <Input
+                        type="number"
+                        step="0.001"
+                        min="0"
+                        :model-value="form.discount_amount"
+                        @update:model-value="form.discount_amount = Number($event)"
+                    />
+                </FormField>
+                <FormField label="Validité" :error="form.errors.valid_until">
+                    <Input v-model="form.valid_until" type="date" />
+                </FormField>
             </div>
 
+            <p class="pt-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Lignes</p>
             <div class="flex flex-col gap-2">
-                <div v-for="(item, i) in form.items" :key="i" class="flex flex-wrap gap-2">
-                    <input v-model="item.label" required placeholder="Désignation *" class="min-w-48 flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm" />
-                    <input v-model.number="item.quantity" type="number" step="0.001" min="0.001" placeholder="Qté" class="w-24 rounded-md border border-input bg-background px-3 py-2 text-sm" />
-                    <input v-model.number="item.unit_price" type="number" step="0.001" min="0" placeholder="P.U. HT" class="w-32 rounded-md border border-input bg-background px-3 py-2 text-sm" />
-                    <span class="w-28 self-center text-right text-sm text-muted-foreground">
+                <div v-for="(item, i) in form.items" :key="i" class="flex flex-wrap items-center gap-2">
+                    <Input v-model="item.label" required placeholder="Désignation *" class="min-w-48 flex-1" />
+                    <Input
+                        type="number"
+                        step="0.001"
+                        min="0.001"
+                        placeholder="Qté"
+                        class="w-24"
+                        :model-value="item.quantity"
+                        @update:model-value="item.quantity = Number($event)"
+                    />
+                    <Input
+                        type="number"
+                        step="0.001"
+                        min="0"
+                        placeholder="P.U. HT"
+                        class="w-32"
+                        :model-value="item.unit_price"
+                        @update:model-value="item.unit_price = Number($event)"
+                    />
+                    <span class="w-28 text-right text-sm text-muted-foreground">
                         {{ ((item.quantity || 0) * (item.unit_price || 0)).toFixed(3) }}
                     </span>
-                    <button type="button" class="text-destructive" title="Supprimer la ligne" @click="removeLine(i)">✕</button>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        class="text-destructive"
+                        title="Supprimer la ligne"
+                        @click="removeLine(i)"
+                    >
+                        ✕
+                    </Button>
                 </div>
-                <button type="button" class="self-start rounded-md border border-input px-3 py-1.5 text-sm" @click="addLine">
+                <Button type="button" variant="outline" size="sm" class="self-start" @click="addLine">
                     + Ajouter une ligne
-                </button>
+                </Button>
             </div>
 
-            <div class="flex items-center justify-between">
-                <p class="text-sm text-muted-foreground">
-                    Sous-total : {{ preview.subtotal.toFixed(3) }} · TVA : {{ preview.tax.toFixed(3) }} ·
-                    <strong class="text-foreground">Total TTC : {{ preview.total.toFixed(3) }} {{ form.currency }}</strong>
-                </p>
-                <button type="submit" :disabled="form.processing" class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
-                    Créer le devis
-                </button>
-            </div>
+            <p class="text-sm text-muted-foreground">
+                Sous-total : {{ preview.subtotal.toFixed(3) }} · TVA : {{ preview.tax.toFixed(3) }} ·
+                <strong class="text-foreground">Total TTC : {{ preview.total.toFixed(3) }} {{ form.currency }}</strong>
+            </p>
+
             <p v-for="(err, key) in form.errors" :key="key" class="text-sm text-destructive">{{ err }}</p>
-        </form>
+        </FormModal>
 
         <div class="overflow-x-auto rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
             <table class="w-full text-left text-sm">

@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
+import FormField from '@/components/FormField.vue';
+import FormModal from '@/components/FormModal.vue';
+import FormSelect from '@/components/FormSelect.vue';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
 defineOptions({
     layout: {
@@ -60,8 +66,22 @@ function applyTemplate(e: Event) {
 }
 
 function submit() {
-    form.post('/marketing/campaigns', { preserveScroll: true });
+    form.post('/marketing/campaigns', {
+        preserveScroll: true,
+        onSuccess: () => {
+            form.reset();
+            showCreate.value = false;
+        },
+    });
 }
+
+const statusVariant: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
+    draft: 'secondary',
+    scheduled: 'outline',
+    sending: 'outline',
+    sent: 'default',
+    failed: 'destructive',
+};
 </script>
 
 <template>
@@ -70,49 +90,45 @@ function submit() {
     <div class="flex h-full flex-1 flex-col gap-4 p-4">
         <div class="flex items-center">
             <h1 class="text-xl font-semibold">Campagnes email</h1>
-            <button
-                type="button"
-                class="ml-auto rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-                @click="showCreate = !showCreate"
-            >
-                Nouvelle campagne
-            </button>
+            <Button class="ml-auto" @click="showCreate = true">Nouvelle campagne</Button>
         </div>
 
-        <form
-            v-if="showCreate"
-            class="flex flex-col gap-3 rounded-xl border border-sidebar-border/70 p-4 dark:border-sidebar-border"
-            @submit.prevent="submit"
+        <FormModal
+            v-model:open="showCreate"
+            size="xl"
+            title="Nouvelle campagne"
+            description="Un lien de désinscription est ajouté automatiquement à chaque email."
+            :submit-label="form.scheduled_at ? 'Programmer' : 'Créer (envoi manuel ensuite)'"
+            :processing="form.processing"
+            @submit="submit"
         >
-            <div class="grid gap-3 md:grid-cols-3">
-                <input v-model="form.name" required placeholder="Nom interne *" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-                <select class="rounded-md border border-input bg-background px-3 py-2 text-sm" @change="applyTemplate">
-                    <option value="">Partir d'un modèle…</option>
-                    <option v-for="t in templates" :key="t.id" :value="t.id">{{ t.name }}</option>
-                </select>
-                <input
-                    v-model="form.scheduled_at"
-                    type="datetime-local"
-                    class="rounded-md border border-input bg-background px-3 py-2 text-sm"
-                    title="Laisser vide pour un envoi manuel"
-                />
+            <div class="grid gap-4 sm:grid-cols-2">
+                <FormField label="Nom interne" required :error="form.errors.name">
+                    <Input v-model="form.name" required />
+                </FormField>
+                <FormField label="Partir d'un modèle" :error="form.errors.template_id">
+                    <FormSelect @change="applyTemplate">
+                        <option value="">Aucun modèle</option>
+                        <option v-for="t in templates" :key="t.id" :value="t.id">{{ t.name }}</option>
+                    </FormSelect>
+                </FormField>
+                <FormField label="Programmation (laisser vide pour un envoi manuel)" :error="form.errors.scheduled_at">
+                    <Input v-model="form.scheduled_at" type="datetime-local" />
+                </FormField>
+                <FormField label="Sujet de l'email" required full :error="form.errors.subject">
+                    <Input v-model="form.subject" required />
+                </FormField>
+                <FormField label="Corps" required full :error="form.errors.body">
+                    <textarea
+                        v-model="form.body"
+                        required
+                        rows="8"
+                        :placeholder="'Contenu HTML — {{name}} sera remplacé par le nom de l\'abonné'"
+                        class="border-input dark:bg-input/30 min-h-20 w-full rounded-md border bg-transparent px-3 py-2 font-mono text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+                    />
+                </FormField>
             </div>
-            <input v-model="form.subject" required placeholder="Sujet de l'email *" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <textarea
-                v-model="form.body"
-                required
-                rows="8"
-                :placeholder="'Contenu HTML — {{name}} sera remplacé par le nom de l\'abonné'"
-                class="rounded-md border border-input bg-background px-3 py-2 font-mono text-sm"
-            />
-            <div class="flex items-center gap-3">
-                <button type="submit" :disabled="form.processing" class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
-                    {{ form.scheduled_at ? 'Programmer' : 'Créer (envoi manuel ensuite)' }}
-                </button>
-                <p class="text-xs text-muted-foreground">Un lien de désinscription est ajouté automatiquement à chaque email.</p>
-            </div>
-            <p v-for="(err, key) in form.errors" :key="key" class="text-sm text-destructive">{{ err }}</p>
-        </form>
+        </FormModal>
 
         <div class="overflow-x-auto rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
             <table class="w-full text-left text-sm">
@@ -132,7 +148,9 @@ function submit() {
                             <Link :href="`/marketing/campaigns/${c.id}`" class="font-medium underline-offset-4 hover:underline">{{ c.name }}</Link>
                         </td>
                         <td class="px-4 py-3 text-muted-foreground">{{ c.subject }}</td>
-                        <td class="px-4 py-3">{{ c.status_label }}</td>
+                        <td class="px-4 py-3">
+                            <Badge :variant="statusVariant[c.status] ?? 'secondary'">{{ c.status_label }}</Badge>
+                        </td>
                         <td class="px-4 py-3 text-muted-foreground">{{ c.scheduled_at ?? '—' }}</td>
                         <td class="px-4 py-3 text-right">{{ c.sent_count }}/{{ c.total_count || '—' }}</td>
                         <td class="px-4 py-3 text-right" :class="{ 'text-destructive': c.failed_count > 0 }">{{ c.failed_count }}</td>

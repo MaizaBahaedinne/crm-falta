@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
+import FormField from '@/components/FormField.vue';
+import FormModal from '@/components/FormModal.vue';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
 defineOptions({
     layout: {
@@ -23,6 +27,13 @@ const showForm = ref(false);
 const editingId = ref<number | null>(null);
 
 const form = useForm({ name: '', subject: '', body: '' });
+
+function startCreate() {
+    editingId.value = null;
+    form.reset();
+    form.clearErrors();
+    showForm.value = true;
+}
 
 function startEdit(template: TemplateRow) {
     editingId.value = template.id;
@@ -61,48 +72,47 @@ function destroy(template: TemplateRow) {
     <div class="flex h-full flex-1 flex-col gap-4 p-4">
         <div class="flex items-center">
             <h1 class="text-xl font-semibold">Modèles d'email</h1>
-            <button
-                type="button"
-                class="ml-auto rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-                @click="showForm = !showForm; editingId = null; form.reset()"
-            >
-                Nouveau modèle
-            </button>
+            <Button class="ml-auto" @click="startCreate">Nouveau modèle</Button>
         </div>
 
-        <form
-            v-if="showForm"
-            class="flex flex-col gap-3 rounded-xl border border-sidebar-border/70 p-4 dark:border-sidebar-border"
-            @submit.prevent="submit"
+        <FormModal
+            v-model:open="showForm"
+            size="xl"
+            :title="editingId ? 'Modifier le modèle' : 'Nouveau modèle'"
+            description="Modèle réutilisable pour vos campagnes email."
+            :submit-label="editingId ? 'Enregistrer' : 'Créer le modèle'"
+            :processing="form.processing"
+            @submit="submit"
         >
-            <div class="grid gap-3 md:grid-cols-2">
-                <input v-model="form.name" required placeholder="Nom du modèle *" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-                <input v-model="form.subject" required placeholder="Sujet de l'email *" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
+            <div class="grid gap-4 sm:grid-cols-2">
+                <FormField label="Nom du modèle" required :error="form.errors.name">
+                    <Input v-model="form.name" required />
+                </FormField>
+                <FormField label="Sujet de l'email" required :error="form.errors.subject">
+                    <Input v-model="form.subject" required />
+                </FormField>
+                <FormField label="Corps" required full :error="form.errors.body">
+                    <textarea
+                        v-model="form.body"
+                        required
+                        rows="8"
+                        :placeholder="'Contenu HTML — utilisez {{name}} pour personnaliser'"
+                        class="border-input dark:bg-input/30 min-h-20 w-full rounded-md border bg-transparent px-3 py-2 font-mono text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+                    />
+                </FormField>
             </div>
-            <textarea
-                v-model="form.body"
-                required
-                rows="8"
-                :placeholder="'Contenu HTML — utilisez {{name}} pour personnaliser'"
-                class="rounded-md border border-input bg-background px-3 py-2 font-mono text-sm"
-            />
-            <div>
-                <button type="submit" :disabled="form.processing" class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
-                    {{ editingId ? 'Enregistrer' : 'Créer' }}
-                </button>
-            </div>
-        </form>
+        </FormModal>
 
         <div class="grid gap-4 md:grid-cols-2">
             <div v-for="template in templates" :key="template.id" class="rounded-xl border border-sidebar-border/70 p-4 dark:border-sidebar-border">
-                <div class="flex items-start justify-between">
+                <div class="flex items-start justify-between gap-3">
                     <div>
                         <h3 class="font-semibold">{{ template.name }}</h3>
                         <p class="text-sm text-muted-foreground">{{ template.subject }}</p>
                     </div>
-                    <div class="flex gap-2 text-sm">
-                        <button type="button" class="underline underline-offset-4" @click="startEdit(template)">Modifier</button>
-                        <button type="button" class="text-destructive underline underline-offset-4" @click="destroy(template)">Supprimer</button>
+                    <div class="flex shrink-0 gap-2">
+                        <Button variant="outline" size="sm" @click="startEdit(template)">Modifier</Button>
+                        <Button variant="ghost" size="sm" class="text-destructive" @click="destroy(template)">Supprimer</Button>
                     </div>
                 </div>
             </div>

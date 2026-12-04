@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+import FormField from '@/components/FormField.vue';
+import FormModal from '@/components/FormModal.vue';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
 
 defineOptions({
     layout: {
@@ -32,6 +38,13 @@ const form = useForm({
     is_active: true,
 });
 
+function startCreate() {
+    editingId.value = null;
+    form.reset();
+    form.clearErrors();
+    showForm.value = true;
+}
+
 function startEdit(resource: ResourceRow) {
     editingId.value = resource.id;
     showForm.value = true;
@@ -56,6 +69,8 @@ function submit() {
         form.post('/resources', options);
     }
 }
+
+const modalTitle = computed(() => (editingId.value ? 'Modifier la ressource' : 'Nouvelle ressource'));
 </script>
 
 <template>
@@ -64,34 +79,43 @@ function submit() {
     <div class="flex h-full flex-1 flex-col gap-4 p-4">
         <div class="flex items-center">
             <h1 class="text-xl font-semibold">Ressources</h1>
-            <button
-                v-if="can.manage"
-                type="button"
-                class="ml-auto rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-                @click="showForm = !showForm; editingId = null; form.reset()"
-            >
+            <Button v-if="can.manage" class="ml-auto" @click="startCreate">
                 Nouvelle ressource
-            </button>
+            </Button>
         </div>
 
-        <form
-            v-if="showForm && can.manage"
-            class="grid gap-3 rounded-xl border border-sidebar-border/70 p-4 md:grid-cols-3 dark:border-sidebar-border"
-            @submit.prevent="submit"
+        <FormModal
+            v-model:open="showForm"
+            :title="modalTitle"
+            description="Véhicule, matériel ou équipement réservable sur les événements."
+            :submit-label="editingId ? 'Enregistrer' : 'Ajouter la ressource'"
+            size="sm"
+            :processing="form.processing"
+            @submit="submit"
         >
-            <input v-model="form.name" required placeholder="Nom * (ex. Bus 50 places)" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.category" placeholder="Catégorie (véhicule, sono…)" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <label class="flex items-center gap-2 text-sm">
-                <input v-model="form.is_active" type="checkbox" /> Active
-            </label>
-            <textarea v-model="form.description" rows="2" placeholder="Description" class="rounded-md border border-input bg-background px-3 py-2 text-sm md:col-span-3" />
-            <div class="md:col-span-3">
-                <button type="submit" :disabled="form.processing" class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
-                    {{ editingId ? 'Enregistrer' : 'Ajouter' }}
-                </button>
-                <p v-if="form.errors.name" class="mt-1 text-sm text-destructive">{{ form.errors.name }}</p>
+            <div class="grid gap-4">
+                <FormField label="Nom" required :error="form.errors.name">
+                    <Input v-model="form.name" required placeholder="Ex. Bus 50 places" />
+                </FormField>
+                <FormField label="Catégorie" :error="form.errors.category">
+                    <Input v-model="form.category" placeholder="Véhicule, sono..." />
+                </FormField>
+                <FormField label="Description" :error="form.errors.description">
+                    <textarea
+                        v-model="form.description"
+                        rows="3"
+                        class="border-input dark:bg-input/30 min-h-20 w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+                    />
+                </FormField>
+                <label class="flex items-center gap-2 text-sm">
+                    <Checkbox
+                        :model-value="form.is_active"
+                        @update:model-value="form.is_active = $event === true"
+                    />
+                    Active
+                </label>
             </div>
-        </form>
+        </FormModal>
 
         <div class="overflow-x-auto rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
             <table class="w-full text-left text-sm">
@@ -99,6 +123,7 @@ function submit() {
                     <tr class="border-b border-sidebar-border/70 dark:border-sidebar-border">
                         <th class="px-4 py-3 font-medium">Nom</th>
                         <th class="px-4 py-3 font-medium">Catégorie</th>
+                        <th class="px-4 py-3 font-medium">Statut</th>
                         <th class="px-4 py-3 font-medium">Réservations</th>
                         <th v-if="can.manage" class="px-4 py-3 font-medium">Actions</th>
                     </tr>
@@ -112,15 +137,20 @@ function submit() {
                     >
                         <td class="px-4 py-3 font-medium">{{ resource.name }}</td>
                         <td class="px-4 py-3 text-muted-foreground">{{ resource.category ?? '—' }}</td>
+                        <td class="px-4 py-3">
+                            <Badge :variant="resource.is_active ? 'default' : 'secondary'">
+                                {{ resource.is_active ? 'Active' : 'Inactive' }}
+                            </Badge>
+                        </td>
                         <td class="px-4 py-3 text-muted-foreground">{{ resource.reservations_count }}</td>
                         <td v-if="can.manage" class="px-4 py-3">
-                            <button type="button" class="text-sm underline underline-offset-4" @click="startEdit(resource)">
+                            <Button variant="outline" size="sm" @click="startEdit(resource)">
                                 Modifier
-                            </button>
+                            </Button>
                         </td>
                     </tr>
                     <tr v-if="props.resources.length === 0">
-                        <td colspan="4" class="px-4 py-8 text-center text-muted-foreground">Aucune ressource.</td>
+                        <td colspan="5" class="px-4 py-8 text-center text-muted-foreground">Aucune ressource.</td>
                     </tr>
                 </tbody>
             </table>

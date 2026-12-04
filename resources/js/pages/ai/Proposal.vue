@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
+import FormField from '@/components/FormField.vue';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
 defineOptions({
     layout: {
@@ -62,24 +65,37 @@ async function copyResponse(text: string) {
         </p>
 
         <form
-            class="grid gap-3 rounded-xl border border-sidebar-border/70 p-4 md:grid-cols-3 dark:border-sidebar-border"
+            class="grid gap-4 rounded-xl border border-sidebar-border/70 p-4 md:grid-cols-3 dark:border-sidebar-border"
             @submit.prevent="generate"
         >
-            <input v-model="form.event_type" required placeholder="Type d'événement * (ex. Team Building)" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model.number="form.participants" type="number" min="1" required placeholder="Participants *" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.city" required placeholder="Ville * (ex. Sousse)" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.budget" placeholder="Budget indicatif (TND)" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.date" type="date" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
-            <input v-model="form.notes" placeholder="Précisions (thème, contraintes…)" class="rounded-md border border-input bg-background px-3 py-2 text-sm" />
+            <FormField label="Type d'événement" required :error="form.errors.event_type">
+                <Input v-model="form.event_type" required placeholder="ex. Team Building" />
+            </FormField>
+            <FormField label="Participants" required :error="form.errors.participants">
+                <Input
+                    type="number"
+                    min="1"
+                    required
+                    :model-value="form.participants ?? ''"
+                    @update:model-value="form.participants = $event === '' ? null : Number($event)"
+                />
+            </FormField>
+            <FormField label="Ville" required :error="form.errors.city">
+                <Input v-model="form.city" required placeholder="ex. Sousse" />
+            </FormField>
+            <FormField label="Budget indicatif (TND)" :error="form.errors.budget">
+                <Input v-model="form.budget" />
+            </FormField>
+            <FormField label="Date" :error="form.errors.date">
+                <Input v-model="form.date" type="date" />
+            </FormField>
+            <FormField label="Précisions" :error="form.errors.notes">
+                <Input v-model="form.notes" placeholder="Thème, contraintes..." />
+            </FormField>
             <div class="md:col-span-3">
-                <button
-                    type="submit"
-                    :disabled="form.processing || !configured"
-                    class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
-                >
+                <Button type="submit" :disabled="form.processing || !configured">
                     {{ form.processing ? 'Génération en cours…' : 'Générer la proposition' }}
-                </button>
-                <p v-for="(err, key) in form.errors" :key="key" class="mt-1 text-sm text-destructive">{{ err }}</p>
+                </Button>
             </div>
         </form>
 
@@ -104,14 +120,14 @@ async function copyResponse(text: string) {
             <section class="rounded-xl border border-sidebar-border/70 p-4 lg:col-span-2 dark:border-sidebar-border">
                 <div class="mb-3 flex items-center justify-between">
                     <h2 class="font-semibold">Proposition</h2>
-                    <button
+                    <Button
                         v-if="selected?.response"
-                        type="button"
-                        class="rounded-md border border-input px-3 py-1.5 text-sm"
+                        variant="outline"
+                        size="sm"
                         @click="copyResponse(selected.response)"
                     >
                         Copier
-                    </button>
+                    </Button>
                 </div>
                 <pre v-if="selected?.response" class="max-h-[60vh] overflow-auto whitespace-pre-wrap font-sans text-sm leading-relaxed">{{ selected.response }}</pre>
                 <p v-else class="text-sm text-muted-foreground">Sélectionnez une proposition ou générez-en une nouvelle.</p>
