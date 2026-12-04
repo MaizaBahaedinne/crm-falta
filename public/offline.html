@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#171717">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <title>Hors ligne - Falta Event OS</title>
+    <style>
+        :root { color-scheme: light dark; --bg: #fff; --fg: #171717; --muted: #737373; --border: #e5e5e5; --card: #fafafa; --warn: #b45309; }
+        @media (prefers-color-scheme: dark) { :root { --bg: #0a0a0a; --fg: #fafafa; --muted: #a3a3a3; --border: #262626; --card: #171717; --warn: #fbbf24; } }
+        * { box-sizing: border-box; }
+        body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--fg); }
+        header { position: sticky; top: 0; display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--bg); }
+        header .logo { width: 32px; height: 32px; border-radius: 8px; }
+        header h1 { margin: 0; font-size: 16px; flex: 1; }
+        .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: rgba(220, 38, 38, .12); color: #dc2626; }
+        button { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--fg); color: var(--bg); cursor: pointer; }
+        main { max-width: 760px; margin: 0 auto; padding: 16px; }
+        .meta { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
+        .pending { color: var(--warn); font-weight: 600; }
+        .event { border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; background: var(--card); }
+        .event h2 { margin: 0 0 4px; font-size: 16px; }
+        .event .sub { color: var(--muted); font-size: 13px; margin: 0 0 8px; }
+        .event h3 { margin: 10px 0 4px; font-size: 14px; }
+        ul { list-style: none; margin: 0; padding: 0; }
+        li label { display: flex; gap: 8px; align-items: center; padding: 3px 0; }
+        li input { width: 18px; height: 18px; }
+        .done { color: var(--muted); text-decoration: line-through; }
+        .empty { text-align: center; color: var(--muted); padding: 48px 16px; }
+    </style>
+</head>
+<body>
+<header>
+    <img class="logo" src="/icons/icon-192.png" alt="">
+    <h1>Falta Event OS</h1>
+    <span class="badge" id="status">Hors ligne</span>
+    <button type="button" id="retry">Réessayer</button>
+</header>
+<main id="app"></main>
+
+<script>
+    // Format partagé avec resources/js/lib/pwa/offlineStore.ts.
+    var STORAGE_SNAPSHOT = 'falta:pwa:snapshot';
+    var STORAGE_QUEUE = 'falta:pwa:queue';
+
+    function read(key, fallback) {
+        try { var raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch (e) { return fallback; }
+    }
+
+    function fmt(iso) {
+        if (!iso) return 'Date à définir';
+        return new Date(iso).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    }
+
+    function uuid() {
+        return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2);
+    }
+
+    function enqueue(item, isDone) {
+        var queue = read(STORAGE_QUEUE, []);
+        var existing = queue.find(function (op) { return op.item_id === item.id; });
+        if (existing) {
+            if (existing.original_is_done === isDone) {
+                queue = queue.filter(function (op) { return op !== existing; });
+            } else {
+                existing.is_done = isDone;
+                existing.queued_at = new Date().toISOString();
+            }
+        } else {
+            queue.push({ id: uuid(), type: 'checklist_item.set', item_id: item.id, is_done: isDone, base_version: item.version,
+                original_is_done: item.is_done, label: item.label, queued_at: new Date().toISOString() });
+        }
+        localStorage.setItem(STORAGE_QUEUE, JSON.stringify(queue));
+
+        var snapshot = read(STORAGE_SNAPSHOT, null);
+        snapshot.events.forEach(function (ev) { ev.checklists.forEach(function (cl) { cl.items.forEach(function (i) { if (i.id === item.id) i.is_done = isDone; }); }); });
+        localStorage.setItem(STORAGE_SNAPSHOT, JSON.stringify(snapshot));
+        render();
+    }
+
+    function el(tag, attrs, text) {
+        var node = document.createElement(tag);
+        Object.keys(attrs || {}).forEach(function (k) { node[k] = attrs[k]; });
+        if (text !== undefined) node.textContent = text; // textContent : pas d'injection HTML
+        return node;
+    }
+
+    function render() {
+        var app = document.getElementById('app');
+        app.replaceChildren();
+        var snapshot = read(STORAGE_SNAPSHOT, null);
+        var queue = read(STORAGE_QUEUE, []);
+
+        if (!snapshot || !snapshot.events) {
+            app.appendChild(el('p', { className: 'empty' }, 'Aucune donnée disponible hors ligne. Connectez-vous une fois avec une connexion active pour préparer la consultation hors ligne.'));
+            return;
+        }
+
+        var meta = el('p', { className: 'meta' }, 'Données du ' + fmt(snapshot.generated_at) + '. ');
+        if (queue.length) meta.appendChild(el('span', { className: 'pending' }, queue.length + ' modification(s) seront synchronisées au retour de la connexion.'));
+        app.appendChild(meta);
+
+        if (!snapshot.events.length) {
+            app.appendChild(el('p', { className: 'empty' }, 'Aucun événement opérationnel à venir.'));
+        }
+
+        snapshot.events.forEach(function (ev) {
+            var card = el('section', { className: 'event' });
+            card.appendChild(el('h2', {}, ev.title));
+            var place = [ev.venue, ev.address, ev.city].filter(Boolean).join(', ');
+            card.appendChild(el('p', { className: 'sub' }, ev.reference + ' · ' + ev.status_label + ' · ' + fmt(ev.starts_at) + (place ? ' · ' + place : '')));
+
+            ev.checklists.forEach(function (cl) {
+                var done = cl.items.filter(function (i) { return i.is_done; }).length;
+                card.appendChild(el('h3', {}, cl.name + ' (' + done + '/' + cl.items.length + ')'));
+                var ul = el('ul');
+                cl.items.forEach(function (item) {
+                    var li = el('li');
+                    var label = el('label');
+                    var box = el('input', { type: 'checkbox', checked: item.is_done, disabled: !ev.can_update });
+                    box.addEventListener('change', function () { enqueue(item, box.checked); });
+                    label.appendChild(box);
+                    label.appendChild(el('span', { className: item.is_done ? 'done' : '' }, item.label));
+                    li.appendChild(label);
+                    ul.appendChild(li);
+                });
+                card.appendChild(ul);
+            });
+            app.appendChild(card);
+        });
+    }
+
+    document.getElementById('retry').addEventListener('click', function () { location.reload(); });
+    window.addEventListener('online', function () { location.reload(); });
+    render();
+</script>
+</body>
+</html>

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import FormField from '@/components/FormField.vue';
 import FormModal from '@/components/FormModal.vue';
 import FormSelect from '@/components/FormSelect.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { usePwa } from '@/composables/usePwa';
+import { enqueueChecklistItem } from '@/lib/pwa/offlineStore';
 
 defineOptions({
     layout: {
@@ -27,6 +29,7 @@ interface ChecklistItem {
     id: number;
     label: string;
     is_done: boolean;
+    updated_at: string | null;
 }
 
 interface Checklist {
@@ -190,7 +193,32 @@ function addItem(checklist: Checklist) {
     );
 }
 
+// Hors ligne (CDC §15) : la case est mise en file et synchronisée au retour
+// de la connexion ; l'état local est affiché en attendant.
+const { isOnline } = usePwa();
+const offlineState = ref<Record<number, boolean>>({});
+
+watch(
+    () => props.event,
+    () => (offlineState.value = {}),
+);
+
+function isDone(item: ChecklistItem): boolean {
+    return offlineState.value[item.id] ?? item.is_done;
+}
+
 function toggleItem(checklist: Checklist, item: ChecklistItem) {
+    if (!isOnline.value) {
+        const next = !isDone(item);
+        enqueueChecklistItem(
+            { id: item.id, label: item.label, is_done: item.is_done, version: item.updated_at },
+            next,
+        );
+        offlineState.value = { ...offlineState.value, [item.id]: next };
+
+        return;
+    }
+
     router.patch(
         `/events/${props.event.id}/checklists/${checklist.id}/items/${item.id}`,
         {},
@@ -447,17 +475,18 @@ function reserveResource() {
                     <div class="mb-1 flex items-center justify-between">
                         <h3 class="text-sm font-medium">{{ cl.name }}</h3>
                         <span class="text-xs text-muted-foreground">
-                            {{ cl.items.filter((i) => i.is_done).length }}/{{ cl.items.length }}
+                            {{ cl.items.filter((i) => isDone(i)).length }}/{{ cl.items.length }}
                         </span>
                     </div>
                     <ul class="space-y-1">
                         <li v-for="item in cl.items" :key="item.id" class="flex items-center gap-2 text-sm">
                             <Checkbox
-                                :model-value="item.is_done"
+                                :model-value="isDone(item)"
                                 :disabled="!can.update"
                                 @update:model-value="toggleItem(cl, item)"
                             />
-                            <span :class="{ 'text-muted-foreground line-through': item.is_done }">{{ item.label }}</span>
+                            <span :class="{ 'text-muted-foreground line-through': isDone(item) }">{{ item.label }}</span>
+                            <span v-if="item.id in offlineState" class="text-xs text-amber-600">(en attente de synchro)</span>
                         </li>
                     </ul>
                     <form v-if="can.update" class="mt-2 flex items-center gap-2" @submit.prevent="addItem(cl)">

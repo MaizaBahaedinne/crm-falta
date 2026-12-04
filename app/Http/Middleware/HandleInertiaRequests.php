@@ -56,6 +56,10 @@ class HandleInertiaRequests extends Middleware
                     ? $request->session()->get(TenantResolver::SESSION_KEY)
                     : null,
             ],
+            // Clé publique VAPID (non secrète) pour l'abonnement Web Push.
+            'pwa' => [
+                'vapidPublicKey' => config('webpush.vapid.public_key'),
+            ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

@@ -24,6 +24,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('user-password.update');
 
     Route::inertia('settings/appearance', 'settings/Appearance')->name('appearance.edit');
+
+    // PWA (phase 7) : installation, notifications push, données hors ligne.
+    Route::inertia('settings/application', 'settings/Application')->name('application.edit');
 });
 
 Route::get('.well-known/passkey-endpoints', function () {

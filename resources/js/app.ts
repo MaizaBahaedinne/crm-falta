@@ -1,11 +1,16 @@
 import { createInertiaApp } from '@inertiajs/vue3';
 import { initializeTheme } from '@/composables/useAppearance';
+import { initPwa } from '@/composables/usePwa';
 import AppLayout from '@/layouts/AppLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
 import { initializeFlashToast } from '@/lib/flashToast';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+
+// PWA (CDC §15) : avant createInertiaApp pour capter l'événement « navigate »
+// initial (instantané hors ligne, purge à la déconnexion).
+initPwa();
 
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
