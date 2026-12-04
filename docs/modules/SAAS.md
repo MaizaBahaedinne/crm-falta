@@ -63,13 +63,28 @@ active ──► renouvellement mensuel (saas:billing, 06:00) ──► nouvelle
 | Plans | Création et modification (prix, essai, modules, quotas, ordre, retrait de la vente) |
 | Factures SaaS | Filtre par statut, encaissement, annulation, PDF |
 
+| Utilisateurs (8b) | Tous les comptes : recherche, filtres (actifs, suspendus, Super Admins, email non vérifié, sans agence), agences et rôle dans chacune, 2FA, dernière connexion. Création d'un compte (avec agence et rôle, mot de passe ou lien envoyé par email) |
+| Fiche utilisateur (8b) | Suspendre / réactiver, envoyer un lien de réinitialisation, marquer l'email vérifié, désactiver la 2FA, déconnecter partout, nommer / retirer Super Admin, ajouter à une agence, changer de rôle, retirer d'une agence, journal des actions |
+
 Les membres d'une agence suspendue reçoivent une erreur 403.
 
-**Reste à faire (8b)** : accès support audité à une agence, gestion globale des utilisateurs, visualiseur du journal d'activité de la plateforme.
+### Comptes suspendus
+
+- La suspension vaut pour **toutes les agences** du compte. Elle ferme ses sessions en base et invalide le cookie « se souvenir de moi ».
+- La connexion est refusée avec un message explicite (`Fortify::authenticateUsing`).
+- Une session encore ouverte est coupée à la requête suivante par le middleware `EnsureAccountIsActive`, quel que soit le mode de connexion (mot de passe, passkey).
+- Garde-fous :
+  - un Super Admin n'agit jamais sur ses propres accès ;
+  - la plateforme conserve toujours au moins un Super Admin actif ;
+  - le propriétaire d'une agence n'en est pas retiré ;
+  - les ajouts à une agence respectent le quota d'utilisateurs de son plan.
+- Toutes les actions sont tracées dans le journal `saas`.
+
+**Reste à faire (8b)** : accès support audité à une agence, visualiseur du journal d'activité de la plateforme.
 
 ## Mise en production
 
-1. `php artisan migrate` (colonnes de `plans` et `tenant_subscriptions`, table `saas_invoices`).
+1. `php artisan migrate` (colonnes de `plans` et `tenant_subscriptions`, table `saas_invoices`, colonnes de suspension et de dernière connexion sur `users`).
 2. `php artisan db:seed --class=SystemSeeder --force` : crée ou complète les plans Starter, Pro et Enterprise sans écraser un plan déjà configuré.
 3. Renseigner dans `.env` : `SAAS_SELLER_NAME`, `SAAS_SELLER_TAX_ID` (matricule fiscal), `SAAS_SELLER_ADDRESS`, `SAAS_SELLER_EMAIL` et `SAAS_SELLER_BANK` (RIB affiché sur les factures), puis `php artisan config:cache`.
 4. Le cron `* * * * * php artisan schedule:run` (déjà requis) lance `saas:billing` chaque jour à 06:00 et met à jour le témoin du planificateur affiché dans la supervision.

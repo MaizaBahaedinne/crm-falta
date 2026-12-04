@@ -25,6 +25,10 @@ use Spatie\Permission\Traits\HasRoles;
  * @property Carbon|null $email_verified_at
  * @property string $password
  * @property bool $is_super_admin
+ * @property Carbon|null $suspended_at
+ * @property string|null $suspension_reason
+ * @property Carbon|null $last_login_at
+ * @property string|null $last_login_ip
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
@@ -33,7 +37,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property Carbon|null $updated_at
  */
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
+#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'last_login_ip', 'suspension_reason'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
@@ -59,6 +63,8 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_super_admin' => 'boolean',
+            'suspended_at' => 'datetime',
+            'last_login_at' => 'datetime',
             'two_factor_confirmed_at' => 'datetime',
         ];
     }
@@ -89,5 +95,11 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function isSuperAdmin(): bool
     {
         return $this->is_super_admin;
+    }
+
+    /** Compte suspendu par le Super Admin : aucune connexion possible. */
+    public function isSuspended(): bool
+    {
+        return $this->suspended_at !== null;
     }
 }

@@ -10,6 +10,7 @@ import {
     Handshake,
     KanbanSquare,
     Landmark,
+    UserCog,
     LayoutGrid,
     Mail,
     MailPlus,
@@ -124,6 +125,7 @@ const mainNavItems = computed<NavItem[]>(() => {
         items.push(
             { title: 'Plateforme SaaS', href: '/saas', icon: ShieldCheck },
             { title: 'Agences', href: '/saas/tenants', icon: Landmark },
+            { title: 'Utilisateurs', href: '/saas/users', icon: UserCog },
             { title: 'Plans', href: '/saas/plans', icon: BadgeCheck },
             {
                 title: 'Factures SaaS',
