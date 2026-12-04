@@ -8,11 +8,14 @@ import {
     Handshake,
     KanbanSquare,
     LayoutGrid,
+    Mail,
+    MailPlus,
     Receipt,
     ShieldCheck,
     Sparkles,
     UserPlus,
     Users,
+    UsersRound,
     Wallet,
 } from '@lucide/vue';
 import { computed } from 'vue';
@@ -50,6 +53,9 @@ const mainNavItems = computed<NavItem[]>(() => {
             { title: 'Devis', href: '/finance/quotes', icon: FileText },
             { title: 'Factures', href: '/finance/invoices', icon: Receipt },
             { title: 'Dépenses', href: '/finance/expenses', icon: Wallet },
+            { title: 'Campagnes', href: '/marketing/campaigns', icon: Mail },
+            { title: 'Modèles email', href: '/marketing/templates', icon: MailPlus },
+            { title: 'Audience', href: '/marketing/subscribers', icon: UsersRound },
         );
 
         if (page.props.auth.canManageTeam) {
