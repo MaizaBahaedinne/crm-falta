@@ -19,9 +19,13 @@ class SwitchTenantController
 
         $tenant = Tenant::query()->findOrFail((int) $validated['tenant_id']);
 
+        // Une agence suspendue n'est pas sélectionnable (elle n'apparaît pas dans le menu).
+        abort_unless($tenant->isActive(), 403, 'Cette agence est suspendue.');
+
         // Vérifie l'appartenance côté serveur (403 sinon).
         $resolver->switchTo($request, $tenant);
 
-        return redirect()->route('dashboard');
+        // Retour au tableau de bord : la page en cours appartenait à l'autre agence.
+        return redirect()->route('dashboard')->with('success', "Agence active : {$tenant->name}.");
     }
 }

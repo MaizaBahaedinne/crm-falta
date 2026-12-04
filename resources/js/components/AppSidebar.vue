@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link, router, usePage } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import {
     BadgeCheck,
     Boxes,
@@ -27,6 +27,7 @@ import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavMain from '@/components/NavMain.vue';
 import NavUser from '@/components/NavUser.vue';
+import TenantSwitcher from '@/components/TenantSwitcher.vue';
 import {
     Sidebar,
     SidebarContent,
@@ -134,48 +135,21 @@ const mainNavItems = computed<NavItem[]>(() => {
 
     return items;
 });
-
-function switchTenant(e: Event) {
-    const tenantId = Number((e.target as HTMLSelectElement).value);
-    if (tenantId && tenantId !== page.props.auth.currentTenantId) {
-        router.post('/tenant/switch', { tenant_id: tenantId });
-    }
-}
 </script>
 
 <template>
     <Sidebar collapsible="icon" variant="inset">
         <SidebarHeader>
-            <SidebarMenu>
+            <TenantSwitcher v-if="page.props.auth.tenants.length > 0" />
+            <SidebarMenu v-else>
                 <SidebarMenuItem>
                     <SidebarMenuButton size="lg" as-child>
-                        <Link
-                            :href="
-                                page.props.auth.hasTenant
-                                    ? dashboard()
-                                    : '/saas'
-                            "
-                        >
+                        <Link href="/saas">
                             <AppLogo />
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
             </SidebarMenu>
-            <!-- Sélecteur d'agence (CDC §16) : visible si plusieurs agences -->
-            <select
-                v-if="page.props.auth.tenants.length > 1"
-                :value="page.props.auth.currentTenantId ?? ''"
-                class="mx-2 mb-1 rounded-md border border-sidebar-border bg-background px-2 py-1.5 text-xs group-data-[collapsible=icon]:hidden"
-                @change="switchTenant"
-            >
-                <option
-                    v-for="t in page.props.auth.tenants"
-                    :key="t.id"
-                    :value="t.id"
-                >
-                    {{ t.name }}
-                </option>
-            </select>
         </SidebarHeader>
 
         <SidebarContent>

@@ -75,9 +75,26 @@ it('permet de basculer vers une agence dont on est membre', function () {
 
     $this->actingAs($user)
         ->post('/tenant/switch', ['tenant_id' => $second->id])
-        ->assertRedirect(route('dashboard'));
+        ->assertRedirect(route('dashboard'))
+        ->assertSessionHas('success');
 
     expect(session(TenantResolver::SESSION_KEY))->toBe($second->id);
+
+    // Les données affichées sont ensuite celles de la nouvelle agence.
+    $this->actingAs($user)->get('/dashboard')->assertOk()
+        ->assertInertia(fn ($page) => $page->where('auth.currentTenantId', $second->id)->has('auth.tenants', 2));
+});
+
+it('refuse de basculer vers une agence suspendue', function () {
+    $first = Tenant::factory()->create();
+    $second = Tenant::factory()->create(['status' => Tenant::STATUS_SUSPENDED]);
+    $user = User::factory()->create();
+    $first->users()->attach($user, ['is_owner' => true]);
+    $second->users()->attach($user, ['is_owner' => false]);
+
+    $this->actingAs($user)
+        ->post('/tenant/switch', ['tenant_id' => $second->id])
+        ->assertForbidden();
 });
 
 it('refuse de basculer vers une agence dont on n\'est pas membre', function () {
